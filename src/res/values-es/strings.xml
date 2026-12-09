@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spanish texts. The app shows them when the user picks Spanish, or before a language is picked
+     if the console is in Spanish. The help texts are the own copy of the app owner: do not rewrite them.
+     The app never says "de fabrica" (factory settings): it reads like a wipe. -->
+<resources>
+
+    <!-- Names of the four functions -->
+    <string name="fn_memory">Memoria</string>
+    <string name="fn_retention">Retención</string>
+    <string name="fn_underclock">Underclock</string>
+    <string name="fn_sound">Sonido</string>
+
+    <!-- Underclock levels and core groups -->
+    <string name="level_deep">Profundo</string>
+    <string name="level_moderate">Moderado</string>
+    <string name="level_relaxed">Relajado</string>
+    <string name="level_manual">Manual</string>
+    <string name="level_not_set">Sin definir</string>
+    <string name="cap_header">Tope en GHz</string>
+    <string name="column_small">pequeños</string>
+    <string name="column_medium">medianos</string>
+    <string name="column_prime">principal</string>
+    <string name="group_small">Núcleos pequeños (0 a 2)</string>
+    <string name="group_medium">Núcleos medianos (3 a 6)</string>
+    <string name="group_prime">Núcleo principal (7)</string>
+    <string name="edit_manual">Editar el nivel manual</string>
+    <string name="decimal_separator">,</string>
+
+    <!-- Sound profiles -->
+    <string name="profile_intense">Intenso</string>
+    <string name="profile_soft">Suave</string>
+    <string name="profile_intense_detail">El más potente</string>
+    <string name="profile_soft_detail">Realce ligero</string>
+    <string name="boost_detail">Volumen extra</string>
+    <string name="boost_description">Volumen extra, más %d decibelios</string>
+
+    <!-- Main screen -->
+    <string name="help">Ayuda</string>
+    <string name="tools">Herramientas</string>
+    <string name="pserver_warning">El servicio de AYN (PServer) no responde. No se puede cambiar Memoria, Retención ni Underclock. Reinicia la consola.</string>
+    <string name="footer">Solo FW %s · Desinstalar esta app antes de cualquier futura actualización del sistema.</string>
+
+    <!-- Status sentences: a word in bold, then the detail -->
+    <string name="state_on">Activado.</string>
+    <string name="state_off">Desactivado.</string>
+    <string name="state_off_short">Desactivado</string>
+    <string name="state_paused">En pausa.</string>
+    <string name="state_checking">Comprobando…</string>
+    <string name="state_turning_on">Activando…</string>
+    <string name="state_turning_off">Desactivando…</string>
+    <string name="state_unsupported">No se puede activar aquí:</string>
+    <string name="state_failed">No se pudo activar:</string>
+    <string name="state_rejected">La consola no aceptó la orden.</string>
+    <string name="state_unchanged">No cambió nada.</string>
+    <string name="memory_on">Android no cierra por memoria lo que tienes en pantalla.</string>
+    <string name="memory_off">Android puede cerrar por memoria lo que tienes en pantalla.</string>
+    <string name="retention_protecting">Protege ahora:</string>
+    <string name="retention_no_apps">Ahora no hay apps en pantalla que proteger.</string>
+    <string name="retention_off">El botón de limpieza de AYN puede cerrar lo que tienes en pantalla.</string>
+    <string name="underclock_on">Tope aplicado: %s.</string>
+    <string name="underclock_off">El CPU corre sin tope.</string>
+    <string name="underclock_busy_short">Otra app ya limita el CPU. Apágala para usar este.</string>
+    <string name="underclock_busy">Otra app ya limita el CPU. Para usar este, desactívala o apágala.</string>
+    <string name="underclock_switching">Cambiando a %s…</string>
+    <string name="underclock_no_data">Todavía no hay datos de la consola.</string>
+    <string name="underclock_wait">Espera unos segundos.</string>
+    <string name="sound_on">%s por los altavoces.</string>
+    <string name="sound_paused_short">En pausa: hay auriculares u otra salida</string>
+    <string name="sound_paused">Hay auriculares u otra salida conectada.</string>
+    <string name="sound_busy_short">Otra app ya ajusta el sonido%s. Apágala para usar este.</string>
+    <string name="sound_busy">Otra app ya ajusta el sonido%s. Para usar este, desactívala o apágala.</string>
+    <string name="sound_off">Los altavoces suenan sin ajuste.</string>
+    <string name="sound_unnamed_effect">efecto sin nombre</string>
+
+    <!-- Why a function cannot be turned on. The scripts and Sound.java send codes; these are their texts -->
+    <string name="reason_firmware">firmware distinto del probado</string>
+    <string name="reason_lmkd">el proceso lmkd no es el probado</string>
+    <string name="reason_lmkd_config">los ajustes de memoria originales no son los probados</string>
+    <string name="reason_framework">el sistema de Android no es el probado</string>
+    <string name="reason_assistant">el asistente de AYN no es el probado</string>
+    <string name="reason_kernel">el núcleo del sistema no es el probado</string>
+    <string name="reason_pservice">el servicio de AYN no es el probado</string>
+    <string name="reason_sound_library">el procesador de sonido del sistema no es el probado</string>
+    <string name="reason_no_dynamics">el sistema no ofrece el procesado de sonido</string>
+    <string name="reason_sound_rejected">el sistema rechazó el efecto (%s)</string>
+    <string name="reason_unsupported">no apto: %s</string>
+    <string name="reason_unknown_level">nivel desconocido</string>
+    <string name="reason_bad_cap">tope no válido en policy%s</string>
+    <string name="reason_missing_file">falta el archivo de policy%s</string>
+    <string name="reason_cap_not_allowed">el tope %2$s no está permitido en policy%1$s</string>
+    <string name="reason_cap_not_applied">el tope no quedó puesto</string>
+    <string name="reason_lmkd_not_applied">los ajustes de lmkd no llegaron a cambiar</string>
+
+    <!-- Manual underclock level -->
+    <string name="manual_title">Nivel manual</string>
+    <string name="manual_intro">Toca el tope de cada grupo de núcleos, en GHz. Más bajo: menos calor y menos potencia. El primero de cada fila es el mínimo de AYN; el último, el paso más alto que se puede elegir.</string>
+    <string name="manual_group">%1$s: tope de %2$s GHz</string>
+    <string name="manual_save">Guardar y usar</string>
+    <string name="cancel">Cancelar</string>
+
+    <!-- Notification permission screen -->
+    <string name="permission_title">Permiso de notificaciones</string>
+    <string name="permission_intro">Thor Guard deja un aviso fijo y silencioso con lo que está activado.</string>
+    <string name="permission_prompt">Android lo pide ahora. Pulsa «Permitir».</string>
+    <string name="permission_denied">Sin el permiso no hay aviso fijo. Los interruptores funcionan igual.</string>
+    <string name="permission_grant">Dar el permiso</string>
+    <string name="permission_continue">Continuar</string>
+    <string name="permission_skip">Seguir sin aviso</string>
+
+    <!-- Block screen -->
+    <string name="block_title_device">Thor Guard no funciona en este dispositivo</string>
+    <string name="block_title_chip">Thor Guard no funciona en esta Thor</string>
+    <string name="block_title_safety">Thor Guard está desactivado por seguridad</string>
+    <string name="block_device_ok">Dispositivo: %s</string>
+    <string name="block_device_bad">Dispositivo: %s (hace falta una AYN Thor)</string>
+    <string name="block_chip_ok">Procesador: %s</string>
+    <string name="block_chip_bad">Procesador: %s (hace falta el de la Thor Base, Pro o Max)</string>
+    <string name="block_android_ok">Android: %1$s (API %2$d)</string>
+    <string name="block_android_bad">Android: %1$s (API %2$d) (probado: 13)</string>
+    <string name="block_firmware_ok">Firmware: %s</string>
+    <string name="block_firmware_bad">Firmware: %s (no es la compilación probada)</string>
+    <string name="block_pserver_ok">Servicio de AYN (PServer): disponible</string>
+    <string name="block_pserver_bad">Servicio de AYN (PServer): no responde</string>
+    <string name="block_not_thor">Solo funciona en una AYN Thor con el firmware de AYN. No se cambió nada.</string>
+    <string name="block_other_chip">Esta consola lleva otro procesador. Thor Guard está hecha para la Thor Base, Pro y Max. En la Thor Lite no funciona: su procesador y su firmware son otros, y lo que la app cambia en el sistema no se ha probado ahí.</string>
+    <string name="block_risk">Thor Guard cambia funciones del sistema con permisos de administrador. Con una versión de Android o de firmware distinta de la probada podría dañarlo, así que aquí no se puede usar.</string>
+    <string name="block_nothing_changed">No se cambió nada en la consola.</string>
+    <string name="block_reverted">No pasó nada: Thor Guard desactivó lo que estaba activado y quitó sus propios cambios. Tus juegos y tus datos están intactos.</string>
+    <string name="block_no_lite">Por ahora no hay una versión de Thor Guard para la Thor Lite.</string>
+    <string name="block_update_hint">Si vas a actualizar la consola, desinstala antes Thor Guard y espera una versión nueva de la app.</string>
+    <string name="exit">Salir</string>
+
+    <!-- Ongoing notification, safety notice and Quick Settings tile -->
+    <string name="channel_name">Estado de Thor Guard</string>
+    <string name="channel_description">Muestra qué está activado y qué apps protege ahora.</string>
+    <string name="notice_title_on">Activado: %s</string>
+    <string name="notice_title_off">Todo desactivado</string>
+    <string name="notice_memory_on">Memoria: Android no cierra por memoria lo que tienes en pantalla</string>
+    <string name="notice_memory_off">Memoria: desactivado</string>
+    <string name="notice_retention_off">Retención: desactivado</string>
+    <string name="notice_retention_none">Retención: ahora no hay apps en pantalla que proteger</string>
+    <string name="notice_retention_apps">Retención: protege %s</string>
+    <string name="notice_underclock_on">Underclock: tope de %s</string>
+    <string name="notice_underclock_off">Underclock: desactivado</string>
+    <string name="notice_sound_on">Sonido: %s por los altavoces</string>
+    <string name="notice_sound_paused">Sonido: en pausa, hay auriculares u otra salida</string>
+    <string name="notice_sound_off">Sonido: desactivado</string>
+    <string name="safety_title">Thor Guard se desactivó por seguridad</string>
+    <string name="safety_body">Android o el firmware ya no son los probados. Por seguridad Thor Guard desactivó todo y quitó sus cambios. Tus juegos y tus datos están intactos. Desinstala Thor Guard y espera una versión nueva.</string>
+    <string name="tile_open_app">Abre la app</string>
+    <string name="tile_on">Protección activada</string>
+    <string name="tile_partial">Protección a medias</string>
+    <string name="tile_off">Desactivado</string>
+
+    <!-- Help screen -->
+    <string name="back">Volver</string>
+    <string name="help_intro">Qué hace cada módulo y qué cambia en el sistema.</string>
+    <string name="help_what">Qué hace.</string>
+    <string name="help_how">Cómo funciona.</string>
+    <string name="help_notes">Notas.</string>
+    <string name="help_recommendation">Recomendación.</string>
+    <string name="help_when_off">Al desactivar.</string>
+    <string name="help_levels">Niveles.</string>
+    <string name="help_profiles">Perfiles.</string>
+    <string name="help_memory_what">Evita que el gestor de memoria de Android cierre las apps que tienes en pantalla cuando se llena la RAM.</string>
+    <string name="help_memory_how">Android le da a cada app una prioridad: alta si está en pantalla, baja si está en segundo plano. Thor Guard ajusta ese gestor (lmkd) para que solo pueda cerrar las de prioridad baja.</string>
+    <string name="help_memory_notes">Al activarlo o desactivarlo se pueden cerrar las apps que tengas en segundo plano en ese momento, así que actívalo antes de abrir el juego.</string>
+    <string name="help_memory_swap">Se recomienda encarecidamente activar «Swap 4G» en los ajustes de AYN (Virtual RAM Swap). Con Memoria activada, Android ya no libera RAM cerrando lo que tienes en pantalla, y el swap le da más margen cuando la RAM se llena.</string>
+    <string name="help_memory_off">El gestor de memoria vuelve a su configuración original.</string>
+    <string name="help_retention_what">Evita que el botón de limpieza de AYN cierre las apps que tienes abiertas en las dos pantallas.</string>
+    <string name="help_retention_how">Agrega las apps que tienes en pantalla a la lista de excepciones de AYN (las apps que ese botón no cierra). La lista se actualiza al instante cada vez que cambias de app y, como respaldo, se revisa cada minuto.</string>
+    <string name="help_retention_notes">Las apps que ya tenías en esa lista no se tocan.</string>
+    <string name="help_retention_off">Se detiene y deja la lista como estaba.</string>
+    <string name="help_underclock_what">Limita la frecuencia máxima del CPU para que la consola se caliente menos y gaste menos batería.</string>
+    <string name="help_underclock_how">Pone un límite a cada grupo de núcleos del CPU (eficiencia, rendimiento y principal) y lo bloquea para que AYN no lo cambie. Solo toca la frecuencia máxima: la GPU y los demás ajustes del CPU quedan igual.</string>
+    <string name="help_underclock_levels">%1$s: el que más baja la temperatura. %2$s y %3$s: más rendimiento para juegos pesados, a cambio de más calor. %4$s: tú eliges el límite de cada grupo, sin bajar del mínimo que permite AYN.</string>
+    <string name="help_underclock_notes">No borra ni reemplaza los límites de CPU que otras apps hayan puesto antes.</string>
+    <string name="help_underclock_off">Quita el bloqueo y vuelve a los límites originales.</string>
+    <string name="help_sound_what">Ecualiza los altavoces de la consola y sube su volumen.</string>
+    <string name="help_sound_how">Usa las herramientas de audio que ya trae Android: un ecualizador y un limitador que evita que el sonido se distorsione al subir el volumen. No necesita permisos especiales ni cambia archivos del sistema.</string>
+    <string name="help_sound_profiles">%1$s: cambia más el sonido y sube más el volumen. %2$s: un ajuste más ligero. La opción +%3$d dB da un poco más de volumen y funciona con cualquiera de los dos.</string>
+    <string name="help_sound_notes">Se pausa automáticamente al conectar auriculares (jack, Bluetooth o USB) o al usar la salida HDMI. Si hay otro ecualizador activo, le deja el control para no chocar con él.</string>
+    <string name="help_sound_off">El sonido vuelve a la normalidad al instante.</string>
+    <string name="help_fan">Ventilador</string>
+    <string name="help_fan_curve_label">Curva recomendada.</string>
+    <string name="help_fan_curve">Velocidad del ventilador según la temperatura.</string>
+    <string name="help_fan_apply_label">Cómo se aplica.</string>
+    <string name="help_fan_apply">A mano, desde los ajustes de AYN: entra a «Fan speed control curve» y pon estos valores. En «Thermal zone reference» elige GPU, para que la curva se guíe por la temperatura de la GPU.</string>
+    <string name="help_fan_notes">Thor Guard no controla el ventilador: solo te recomienda la curva. La curva es un ajuste de AYN, así que se queda puesta aunque desactives o desinstales la app.</string>
+    <string name="fan_curve_description">Curva de ventilador recomendada: %s</string>
+    <string name="fan_curve_point">%1$d grados, %2$d por ciento</string>
+    <string name="help_safety">Seguridad</string>
+    <string name="help_permissions_label">Permisos.</string>
+    <string name="help_permissions">Memoria, Retención y Underclock necesitan permisos de sistema y los obtienen a través de PServer, un servicio que ya trae la AYN. Sonido no los necesita. Antes de cambiar algo, Thor Guard revisa que el sistema sea el mismo con el que se probó.</string>
+    <string name="help_firmware_label">Firmware.</string>
+    <string name="help_firmware">Solo funciona con el firmware %s. Desinstala Thor Guard antes de actualizar el sistema.</string>
+    <string name="help_reboot_label">Reinicio.</string>
+    <string name="help_reboot">Al apagar la consola se deshacen los cambios. Al encenderla, Thor Guard revisa el sistema y vuelve a aplicar tu configuración.</string>
+    <string name="help_uninstall_label">Desinstalación.</string>
+    <string name="help_uninstall">Si desinstalas la app con módulos activos, un proceso de respaldo deja el sistema como estaba.</string>
+    <string name="help_network_label">Red.</string>
+    <string name="help_network" formatted="false">No tiene permiso de internet: funciona 100 % sin conexión.</string>
+    <string name="help_system">Sistema</string>
+    <string name="help_device_label">Dispositivo.</string>
+    <string name="help_pserver_label">PServer (AYN).</string>
+    <string name="help_pserver_ok">Disponible</string>
+    <string name="help_pserver_bad">No responde</string>
+    <string name="help_app_label">Thor Guard.</string>
+</resources>
