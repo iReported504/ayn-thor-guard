@@ -1,0 +1,20 @@
+# Build outputs (build.sh)
+build/
+out/
+
+# Signing key and its password. Never publish them: whoever has them can sign updates of the app.
+signing/
+*.jks
+*.keystore
+keystore.pass
+
+# Folder prepared for the upload (tools/prepare_release.sh)
+release/
+
+# Preview written by branding/icons.py
+branding/icon_preview.png
+
+# Local notes and tools that are not part of the project
+dev/
+__pycache__/
+*.pyc
