@@ -22,7 +22,7 @@ All four features work independently. Enable only the ones you need.
 Thor Guard only aims to bring important features together in a single app. For underclocking, [ClusterTune](https://github.com/AurelioB/ClusterTune) is recommended: it is a specialized app with an established track record.
 
 > [!IMPORTANT]
-> **Thor Guard checks compatibility before applying any change.** It uses PServer, a service included in AYN's firmware that allows changes with elevated privileges. The application has been validated on a Thor Base running Android 13 and firmware `1.0.0.377`. Read the [safety section](#safety).
+> **Thor Guard checks compatibility before applying any change.** It uses PServer, a service included in AYN's firmware that allows changes with elevated privileges. The application has been validated on the Thor Base, Pro and Max running Android 13 and firmware `1.0.0.377`. Read the [safety section](#safety).
 
 | Top screen | Bottom screen |
 | :---: | :---: |
@@ -60,11 +60,11 @@ Memory and Retention address these mechanisms separately. Each feature is indepe
 | Model | Status |
 | :--- | :--- |
 | AYN Thor Base | **Validated** — Android 13, firmware `1.0.0.377`. |
-| AYN Thor Pro | Pending validation; expected to be compatible because it shares the Base's processor and firmware. |
-| AYN Thor Max | Pending validation; expected to be compatible because it shares the Base's processor and firmware. |
+| AYN Thor Pro | **Validated** — same processor and firmware as the Base. |
+| AYN Thor Max | **Validated** — same processor and firmware as the Base. |
 | AYN Thor Lite | Unsupported; uses Snapdragon 865 and different firmware. |
 
-Expected compatibility for the Pro and Max models does not constitute successful testing. Thor Guard blocks operation on unsupported Android or firmware versions and checks the integrity of the system files used by each feature.
+Thor Guard blocks operation on unsupported Android or firmware versions and checks the integrity of the system files used by each feature.
 
 <a id="installation"></a>
 
@@ -77,6 +77,14 @@ Expected compatibility for the Pro and Max models does not constitute successful
 
 > [!WARNING]
 > Enabling or disabling Memory may close applications running in the background. Save your progress before changing this setting.
+>
+> Thor Guard changes how Android manages RAM. With Memory enabled, Android will not close visible applications to free up memory.
+>
+> If a game or emulator uses up all available memory, the console can freeze completely and require a forced restart.
+>
+> A forced restart carries a real risk: unsaved progress is lost, and files being written at that moment, including save files, can be corrupted.
+>
+> Use this feature with caution.
 
 While features are active, a persistent, silent notification displays their status. After a reboot, the application reapplies the selected features a few seconds after the first unlock, provided the compatibility checks succeed.
 
@@ -210,7 +218,7 @@ Thor Guard has been tested on an AYN Thor Base running the validated firmware. T
 
 With all four features enabled and no audio playing, Thor Guard uses about 0.3% of one CPU core. With all of them disabled it uses no CPU. Initial Underclock tests show lower temperatures with lower frequency caps, although the impact depends on the game and workload.
 
-The Thor Pro and Thor Max, the screen with the console rotated, extended sessions, and audio behavior across all usage conditions remain unverified.
+The screen with the console rotated, extended sessions, and audio behavior across all usage conditions remain unverified.
 
 <a id="building"></a>
 
@@ -251,7 +259,7 @@ Las cuatro funciones son independientes: puedes activar únicamente las que nece
 Thor Guard solo busca unificar funciones importantes en una sola aplicación. Para el underclock se recomienda [ClusterTune](https://github.com/AurelioB/ClusterTune), una aplicación especializada que ya tiene trayectoria.
 
 > [!IMPORTANT]
-> **Thor Guard comprueba la compatibilidad antes de aplicar cualquier cambio.** Utiliza PServer, un servicio incluido en el firmware de AYN que permite realizar cambios con privilegios elevados. La aplicación está validada en una Thor Base con Android 13 y firmware `1.0.0.377`. Lee la sección de [seguridad](#seguridad).
+> **Thor Guard comprueba la compatibilidad antes de aplicar cualquier cambio.** Utiliza PServer, un servicio incluido en el firmware de AYN que permite realizar cambios con privilegios elevados. La aplicación está validada en la Thor Base, Pro y Max con Android 13 y firmware `1.0.0.377`. Lee la sección de [seguridad](#seguridad).
 
 | Pantalla superior | Pantalla inferior |
 | :---: | :---: |
@@ -289,11 +297,11 @@ Memoria y Retención actúan sobre estos mecanismos por separado. Cada función 
 | Modelo | Estado |
 | :--- | :--- |
 | AYN Thor Base | **Validado** — Android 13, firmware `1.0.0.377`. |
-| AYN Thor Pro | Pendiente de validación; compatibilidad prevista por compartir procesador y firmware con la Base. |
-| AYN Thor Max | Pendiente de validación; compatibilidad prevista por compartir procesador y firmware con la Base. |
+| AYN Thor Pro | **Validado** — mismo procesador y firmware que la Base. |
+| AYN Thor Max | **Validado** — mismo procesador y firmware que la Base. |
 | AYN Thor Lite | No compatible; utiliza Snapdragon 865 y un firmware diferente. |
 
-La compatibilidad prevista de los modelos Pro y Max no equivale a una prueba satisfactoria. Thor Guard bloquea su funcionamiento en versiones de Android o firmware no admitidas y comprueba la integridad de los archivos del sistema que utiliza cada función.
+Thor Guard bloquea su funcionamiento en versiones de Android o firmware no admitidas y comprueba la integridad de los archivos del sistema que utiliza cada función.
 
 <a id="instalacion"></a>
 
@@ -306,6 +314,14 @@ La compatibilidad prevista de los modelos Pro y Max no equivale a una prueba sat
 
 > [!WARNING]
 > Activar o desactivar Memoria puede provocar el cierre de aplicaciones que estén en segundo plano. Guarda tu progreso antes de cambiar este ajuste.
+>
+> Thor Guard modifica la forma en que Android gestiona la memoria RAM. Con Memoria activada, Android no cerrará las aplicaciones visibles para liberar memoria.
+>
+> Si un juego o emulador agota toda la memoria disponible, la consola puede congelarse por completo y necesitar un reinicio forzado.
+>
+> Un reinicio forzado tiene un riesgo real: se pierde el progreso no guardado y pueden dañarse los archivos que se estén escribiendo en ese momento, incluidas las partidas guardadas.
+>
+> Utiliza esta función con precaución.
 
 Cuando hay funciones activas, una notificación persistente y silenciosa indica su estado. Tras reiniciar, la aplicación vuelve a aplicar las funciones seleccionadas unos segundos después del primer desbloqueo, siempre que las comprobaciones de compatibilidad sean satisfactorias.
 
@@ -439,7 +455,7 @@ Thor Guard se ha probado en una AYN Thor Base con el firmware validado. Se ha co
 
 Con las cuatro funciones activadas y sin audio en reproducción, Thor Guard utiliza alrededor del 0,3 % de un núcleo de la CPU. Con todas desactivadas no consume CPU. Las pruebas iniciales de Underclock muestran una reducción de temperatura al aplicar límites más bajos, aunque su impacto depende del juego y de la carga de trabajo.
 
-La Thor Pro y la Thor Max, la pantalla con la consola girada, las sesiones prolongadas y el comportamiento del audio en todas las condiciones de uso siguen pendientes de validación.
+La pantalla con la consola girada, las sesiones prolongadas y el comportamiento del audio en todas las condiciones de uso siguen pendientes de validación.
 
 <a id="compilacion"></a>
 
