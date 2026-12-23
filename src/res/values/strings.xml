@@ -50,7 +50,7 @@
     <string name="help">Help</string>
     <string name="tools">Tools</string>
     <string name="pserver_warning">AYN\'s service (PServer) is not responding. Memory, Retention and Underclock can\'t be changed. Restart the console.</string>
-    <string name="footer">FW %s only · Uninstall this app before any future system update.</string>
+    <string name="footer">FW %s · Uninstall this app before any future system update.</string>
 
     <!-- Status sentences: a word in bold, then the detail -->
     <string name="state_on">On.</string>
@@ -137,9 +137,8 @@
     <string name="block_other_chip">This console has a different processor. Thor Guard is made for the Thor Base, Pro and Max. It doesn\'t work on the Thor Lite: its processor and firmware are different, and what the app changes in the system has not been tested there.</string>
     <string name="block_risk">Thor Guard changes system functions with administrator permissions. On an Android or firmware version other than the tested one it could damage the system, so it can\'t be used here.</string>
     <string name="block_nothing_changed">Nothing was changed on the console.</string>
-    <string name="block_reverted">Nothing went wrong: Thor Guard turned off what was on and removed its own changes. Your games and your data are untouched.</string>
+    <string name="block_reverted">Nothing went wrong: if something was on, Thor Guard turned it off and removed its own changes. Your games and your data are untouched.</string>
     <string name="block_no_lite">For now there is no version of Thor Guard for the Thor Lite.</string>
-    <string name="block_update_hint">If you are going to update the console, uninstall Thor Guard first and wait for a new version of the app.</string>
     <string name="exit">Exit</string>
 
     <!-- Ongoing notification, safety notice and Quick Settings tile -->
@@ -166,7 +165,7 @@
 
     <!-- Help screen -->
     <string name="back">Back</string>
-    <string name="help_intro">What each module does and what it changes in the system.</string>
+    <string name="help_intro">Tap a feature to see more.</string>
     <string name="help_what">What it does.</string>
     <string name="help_how">How it works.</string>
     <string name="help_notes">Notes.</string>
@@ -174,24 +173,24 @@
     <string name="help_when_off">When turned off.</string>
     <string name="help_levels">Levels.</string>
     <string name="help_profiles">Profiles.</string>
-    <string name="help_memory_what">Keeps Android\'s memory manager from closing the apps on screen when RAM fills up.</string>
-    <string name="help_memory_how">Android gives each app a priority: high if it is on screen, low if it is in the background. Thor Guard adjusts that manager (lmkd) so it can only close the low-priority ones.</string>
-    <string name="help_memory_notes">Turning it on or off can close the apps you have in the background at that moment, so turn it on before opening the game.</string>
+    <string name="help_memory_what">Keeps Android from closing what is on screen when RAM fills up.</string>
+    <string name="help_memory_how">When memory runs low, Android closes apps. With Memory on it can only close the ones in the background; the ones on screen stay.</string>
+    <string name="help_memory_notes">Turn Memory on before opening the game. Turning it on or off can close background apps.</string>
     <string name="help_memory_swap">Turning on “Swap 4G” in AYN\'s settings (Virtual RAM Swap) is strongly recommended. With Memory on, Android no longer frees RAM by closing what is on screen, and swap gives it more headroom when RAM fills up.</string>
-    <string name="help_memory_off">The memory manager goes back to its original settings.</string>
-    <string name="help_retention_what">Keeps AYN\'s Clean Memory button from closing the apps you have open on both screens.</string>
-    <string name="help_retention_how">Adds the apps on screen to AYN\'s exception list (the apps that button doesn\'t close). The list updates instantly every time you switch apps and, as a backup, is checked again every minute.</string>
+    <string name="help_memory_off">Android manages memory as before.</string>
+    <string name="help_retention_what">Keeps AYN\'s Clean Memory button from closing what is on screen.</string>
+    <string name="help_retention_how">Adds the apps on screen to AYN\'s list of apps that button does not close. The list updates by itself when you switch apps.</string>
     <string name="help_retention_notes">Apps you already had on that list are left alone.</string>
-    <string name="help_retention_off">It stops and leaves the list as it was.</string>
-    <string name="help_underclock_what">Limits the CPU\'s maximum frequency so the console runs cooler and uses less battery.</string>
-    <string name="help_underclock_how">Sets a limit on each group of CPU cores (efficiency, performance and prime) and locks it so AYN can\'t change it. It only touches the maximum frequency: the GPU and the other CPU settings stay the same.</string>
-    <string name="help_underclock_levels">%1$s: lowers the temperature the most. %2$s and %3$s: more performance for heavy games, at the cost of more heat. %4$s: you choose the limit for each group, never below the minimum AYN allows.</string>
-    <string name="help_underclock_notes">It doesn\'t remove or replace CPU limits other apps have already set.</string>
-    <string name="help_underclock_off">Removes the lock and goes back to the original limits.</string>
+    <string name="help_retention_off">The list is left as it was.</string>
+    <string name="help_underclock_what">Lowers the processor\'s top speed so the console runs cooler and uses less battery.</string>
+    <string name="help_underclock_how">Sets a cap on the processor\'s speed and locks it so AYN can\'t change it.</string>
+    <string name="help_underclock_levels">%3$s: lowers the speed the least; the console runs a bit cooler.\n%2$s: lowers it a little more; a middle point between performance and heat.\n%1$s: lowers it the most: the console runs coolest and uses the least battery, but games that push the processor hard may run slower.\n%4$s: you choose the cap of each core group.</string>
+    <string name="help_underclock_notes">If another app already limits the processor, Thor Guard leaves it in control.</string>
+    <string name="help_underclock_off">Removes the cap and the processor goes back to its normal speed.</string>
     <string name="help_sound_what">Equalizes the console\'s speakers and makes them louder.</string>
-    <string name="help_sound_how">Uses the audio tools Android already includes: an equalizer and a limiter that keeps the sound from distorting as the volume goes up. It needs no special permissions and changes no system files.</string>
-    <string name="help_sound_profiles">%1$s: changes the sound more and raises the volume more. %2$s: a lighter adjustment. The +%3$d dB option adds a little more volume and works with either one.</string>
-    <string name="help_sound_notes">It pauses automatically when you connect headphones (jack, Bluetooth or USB) or use the HDMI output. If another equalizer is active, it gives up control so the two don\'t clash.</string>
+    <string name="help_sound_how">Uses Android\'s equalizer, with a limiter that keeps the sound from distorting as the volume goes up.</string>
+    <string name="help_sound_profiles">%1$s: makes up for what the console\'s speakers lack: more body, more brightness and more volume. It is the one you notice most.\n%2$s: the same correction at a bit more than half the strength; the sound changes less.\n+%3$d dB: the speakers play louder, with either profile.</string>
+    <string name="help_sound_notes">It pauses by itself with headphones, Bluetooth, USB or HDMI. If you use another equalizer, it leaves it in control.</string>
     <string name="help_sound_off">The sound goes back to normal right away.</string>
     <string name="help_fan">Fan</string>
     <string name="help_fan_curve_label">Recommended curve.</string>
@@ -203,19 +202,68 @@
     <string name="fan_curve_point">%1$d degrees, %2$d percent</string>
     <string name="help_safety">Safety</string>
     <string name="help_permissions_label">Permissions.</string>
-    <string name="help_permissions">Memory, Retention and Underclock need system permissions and get them through PServer, a service that already comes with the AYN. Sound doesn\'t need them. Before changing anything, Thor Guard checks that the system is the same one it was tested on.</string>
+    <string name="help_permissions">Memory, Retention and Underclock make their changes through PServer, a service that already comes with the console. Sound does not need it.</string>
     <string name="help_firmware_label">Firmware.</string>
-    <string name="help_firmware">It only works with firmware %s. Uninstall Thor Guard before updating the system.</string>
+    <string name="help_firmware">It only works with firmware %s, and checks it before changing anything. Uninstall Thor Guard before updating the system.</string>
     <string name="help_reboot_label">Reboot.</string>
-    <string name="help_reboot">When the console shuts down, the changes are undone. When it starts up, Thor Guard checks the system and applies your settings again.</string>
+    <string name="help_reboot">When the console shuts down, the changes are undone. When it starts up, Thor Guard applies them again.</string>
     <string name="help_uninstall_label">Uninstalling.</string>
-    <string name="help_uninstall">If you uninstall the app with modules on, a backup process leaves the system as it was.</string>
+    <string name="help_uninstall">If you uninstall the app with something on, the system is left as it was.</string>
     <string name="help_network_label">Network.</string>
-    <string name="help_network" formatted="false">It has no internet permission: it works 100% offline.</string>
+    <string name="help_network">It has no internet permission.</string>
     <string name="help_system">System</string>
     <string name="help_device_label">Device.</string>
     <string name="help_pserver_label">PServer (AYN).</string>
     <string name="help_pserver_ok">Available</string>
     <string name="help_pserver_bad">Not responding</string>
     <string name="help_app_label">Thor Guard.</string>
+
+    <!-- The freeze watchdog. The modes are words on screen, like the underclock levels; their numbers are only in Help -->
+    <string name="wd_mode_prudent">Normal</string>
+    <string name="wd_mode_line512">Extra</string>
+    <string name="wd_mode_nolimit">No limit</string>
+    <string name="wd_mode_prudent_detail">Closes when 1 GB is free.</string>
+    <string name="wd_mode_line512_detail">Closes when 512 MB is free.</string>
+    <string name="wd_mode_nolimit_detail">If all the RAM fills up, the console will freeze.</string>
+    <string name="wd_nolimit_confirm">Thor Guard will not close what is on screen until the last moment. If RAM runs out, the console will freeze.</string>
+    <string name="wd_nolimit_yes">Use No limit</string>
+    <string name="wd_bar_numbers">%1$s / %2$s GB</string>
+    <string name="wd_bar_margin">%s left</string>
+    <string name="wd_bar_description">Memory used, with the mark where Thor Guard closes apps</string>
+    <string name="wd_switching">Switching to %s…</string>
+    <string name="wd_not_running">The watchdog is not answering. It starts again by itself within a minute.</string>
+    <string name="wd_protect_incomplete">It could not read the list of protected apps: it closes nothing in the background.</string>
+    <string name="wd_dry_mark">(test: log only)</string>
+    <string name="wd_memory_nolimit">Memory (no limit)</string>
+    <string name="notice_left">%s left</string>
+    <string name="notice_low">Low margin · Protection active</string>
+    <string name="notice_low_nolimit">Low margin</string>
+    <string name="wd_channel_name">Thor Guard closes</string>
+    <string name="wd_channel_description">Tells you when Thor Guard closed an app so the console would not freeze.</string>
+    <string name="wd_notice_title">Thor Guard closed %s</string>
+    <string name="wd_notice_left">%s were left</string>
+    <string name="wd_notice_patient">%d s under 1 GB</string>
+    <string name="wd_notice_nolimit_title">Memory ran out</string>
+    <string name="wd_notice_nolimit_text">Thor Guard closed %1$s with %2$s left</string>
+    <string name="wd_no_closes">None yet.</string>
+    <string name="help_watchdog_label">If memory runs out.</string>
+    <string name="help_watchdog_how">Thor Guard closes apps so the console does not freeze. First the app on the bottom screen and whatever just opened in the background; the one on top, as a last resort and only if needed. Afterwards it tells you what it closed.</string>
+    <string name="help_watchdog_modes_label">Modes.</string>
+    <string name="help_swap_label">Swap 4G.</string>
+    <string name="help_swap_wear">Swap 4G is an option in AYN\'s settings (“Virtual RAM Swap”) that adds 4 GB of memory using the storage. It gives heavy games more room. Like all memory of that kind, it wears a little every time it is written. Thor Guard does not create or control it. Using it or not is your call.</string>
+    <string name="help_last_close_label">Last close.</string>
+    <string name="help_history_label">Before.</string>
+    <string name="report_row">Report to help improve the app on other Thor consoles.</string>
+    <string name="report_open">Make report</string>
+    <string name="report_title">Report</string>
+    <string name="report_intro">It carries console data, the last closes and the technical log, with the names of the apps that were closed or were on screen. No accounts and no files. You send it yourself: the app has no internet.</string>
+    <string name="report_closes_title">Last closes</string>
+    <string name="report_summary_title">Your console</string>
+    <string name="report_console">Console: %1$s · firmware %2$s</string>
+    <string name="report_memory">Memory: RAM %1$s · swap %2$s</string>
+    <string name="report_mode_on">Mode: %s · Memory on.</string>
+    <string name="report_mode_off">Mode: %s · Memory off.</string>
+    <string name="report_log_title">Technical log</string>
+    <string name="report_where"></string>
+    <string name="report_share">Share</string>
 </resources>

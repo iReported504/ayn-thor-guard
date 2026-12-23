@@ -12,16 +12,30 @@ import android.content.IntentFilter;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
+import android.os.SystemClock;
+
+import java.util.List;
 
 /**
- * Silent ongoing notification that says what is on and which apps are protected right now. Anyone
- * can pull down the notification panel and check. While it lives it also listens for the console
- * shutting down, to remove Thor Guard's settings before the reboot. It only runs while something is
- * on: with everything off it stops itself.
+ * Silent ongoing notification: what is on and, on a second line while the freeze watchdog runs,
+ * how much memory is left ("On: Memory, Retention" / "2.3 GB left"). The number comes
+ * from the file the watchdog already writes every 5 seconds and changes on screen at most every 20
+ * seconds, and never with the screen off. While it lives the service also tells the user when the watchdog has
+ * closed an app (one notice after the close, none before), and listens for the console shutting
+ * down, to remove Thor Guard's settings before the reboot. It only runs while something is on:
+ * with everything off it stops itself.
  */
 public class StatusService extends Service {
     private static final String CHANNEL = "status";
+    /** The notice after a close: its own channel, so it shows in the status bar (silent). */
+    private static final String CLOSES = "closes";
     private static final int ID = 1;
+    private static final int CLOSE_ID = 3;
+    /** The margin left changes on the notification at most this often. */
+    private static final long MARGIN_EVERY_MS = 20000;
+    /** In the last 500 MB before the chosen mode closes, the notification says so instead of a number. */
+    private static final long LOW_KB = 512000;
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private String last = "";
@@ -29,6 +43,11 @@ public class StatusService extends Service {
     private int offTicks;
     private Context texts;
     private String textsLanguage;
+    private String marginShown = "";
+    private String modeShown = "";
+    private String languageShown = "";
+    private long marginAt;
+    private boolean lowShown;
 
     /**
      * The console is shutting down or rebooting. Android waits for this broadcast to finish before
@@ -81,11 +100,11 @@ public class StatusService extends Service {
             } else {
                 offTicks = 0;
             }
-            String body = body(e);
-            String key = title(e) + "\n" + body;
+            checkCloses();
+            String key = line(e);
             if (!key.equals(last)) {
                 last = key;
-                manager().notify(ID, buildNotice(e, body));
+                manager().notify(ID, buildNotice(key));
             }
             h.postDelayed(this, 5000);
         }
@@ -125,9 +144,8 @@ public class StatusService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         Engine.State e = Engine.readState(this);
-        String body = body(e);
-        last = title(e) + "\n" + body;
-        startForeground(ID, buildNotice(e, body));
+        last = line(e);
+        startForeground(ID, buildNotice(last));
         offTicks = 0;
         h.removeCallbacks(cycle);
         h.postDelayed(cycle, 3000);
@@ -164,19 +182,115 @@ public class StatusService extends Service {
             channel.setDescription(texts.getString(R.string.channel_description));
             channel.setShowBadge(false);
             manager().createNotificationChannel(channel);
+            NotificationChannel closes = new NotificationChannel(CLOSES, texts.getString(R.string.wd_channel_name),
+                    NotificationManager.IMPORTANCE_DEFAULT);
+            closes.setDescription(texts.getString(R.string.wd_channel_description));
+            closes.setSound(null, null);
+            closes.enableVibration(false);
+            closes.setShowBadge(false);
+            manager().createNotificationChannel(closes);
         }
         return texts;
+    }
+
+    /**
+     * The watchdog closed something: one notice with the app's name first and one number, the
+     * lowest the memory got (the margin: "0 MB were left" only if the swap and the RAM both ran out;
+     * in the 1-GB mode, by the patient line, the time under 1 GB). In "No limit" the notice says
+     * "Memory ran out" and "Thor Guard closed Eden with 55 MB left": it has to be true with 0 MB too,
+     * so it never says the console was saved. In the test door's dry mode nothing was closed: that
+     * goes to the history only.
+     */
+    private void checkCloses() {
+        List<Watchdog.Notice> list = Watchdog.newNotices(this);
+        for (Watchdog.Notice n : list) {
+            if (n.dry) {
+                continue;
+            }
+            Context t = texts();
+            String names = Engine.appNames(this, n.packages);
+            boolean noLimit = Watchdog.NOLIMIT.equals(n.mode);
+            try {
+                PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+                Notification notice = new Notification.Builder(this, CLOSES)
+                        .setSmallIcon(R.drawable.ic_brand)
+                        .setContentTitle(noLimit ? t.getString(R.string.wd_notice_nolimit_title)
+                                : t.getString(R.string.wd_notice_title, names))
+                        .setContentText(noLimit ? t.getString(R.string.wd_notice_nolimit_text, names, Watchdog.size(t, n.leftKb()))
+                                : Watchdog.noticeDetail(t, n))
+                        .setWhen(n.wallMs)
+                        .setShowWhen(true)
+                        .setContentIntent(open)
+                        .setAutoCancel(true)
+                        .build();
+                manager().notify(CLOSE_ID, notice);
+            } catch (Exception ex) {
+                // Without the notification permission there is no way to tell; the history keeps it.
+            }
+        }
+    }
+
+    /**
+     * The second line while the watchdog runs, else nothing: what is left before the chosen mode
+     * closes something, "2.3 GB left". In the last 500 MB it says "Low margin · Protection active"
+     * instead, and in "No limit" only "Low margin", because that mode closes nothing early. The
+     * number changes at most every 20 s and never
+     * with the screen off, so the notification is not redrawn for nothing; going into or out of the
+     * low text, a new mode or a new language show at the next cycle (5 s).
+     */
+    private String marginText(Engine.State e) {
+        if (!e.memory || !e.wdAlive || e.wdMarginKb < 0) {
+            marginShown = "";
+            lowShown = false;
+            return "";
+        }
+        Context t = texts();
+        String mode = Watchdog.modeIndex(e.wdMode) >= 0 ? e.wdMode : Engine.wdMode(this);
+        long toLine = e.wdMarginKb - Watchdog.closeLine(mode);
+        boolean low = toLine < LOW_KB;
+        long now = SystemClock.elapsedRealtime();
+        if (!marginShown.isEmpty() && low == lowShown && mode.equals(modeShown) && textsLanguage.equals(languageShown)
+                && (now - marginAt < MARGIN_EVERY_MS || !interactive())) {
+            return marginShown;
+        }
+        marginAt = now;
+        lowShown = low;
+        modeShown = mode;
+        languageShown = textsLanguage;
+        if (low) {
+            marginShown = t.getString(Watchdog.NOLIMIT.equals(mode) ? R.string.notice_low_nolimit : R.string.notice_low);
+        } else {
+            marginShown = t.getString(R.string.notice_left, Watchdog.size(t, toLine));
+        }
+        return marginShown;
+    }
+
+    private boolean interactive() {
+        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        return pm == null || pm.isInteractive();
     }
 
     private NotificationManager manager() {
         return (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
     }
 
+    /**
+     * The notification's text: what is on and, with the watchdog running, the memory left on a second
+     * line (after a line break, which no text of the app contains).
+     */
+    private String line(Engine.State e) {
+        String title = title(e);
+        String margin = marginText(e);
+        return margin.isEmpty() ? title : title + "\n" + margin;
+    }
+
     private String title(Engine.State e) {
         Context t = texts();
         StringBuilder sb = new StringBuilder();
         if (e.memory) {
-            sb.append(t.getString(R.string.fn_memory));
+            // "No limit" is named, so that mode can be seen in the notification.
+            sb.append(Watchdog.NOLIMIT.equals(Engine.wdMode(this)) ? t.getString(R.string.wd_memory_nolimit)
+                    : t.getString(R.string.fn_memory));
         }
         if (e.retention) {
             sb.append(sb.length() > 0 ? ", " : "").append(t.getString(R.string.fn_retention));
@@ -188,32 +302,6 @@ public class StatusService extends Service {
             sb.append(sb.length() > 0 ? ", " : "").append(t.getString(R.string.fn_sound));
         }
         return sb.length() > 0 ? t.getString(R.string.notice_title_on, sb) : t.getString(R.string.notice_title_off);
-    }
-
-    private String body(Engine.State e) {
-        Context t = texts();
-        StringBuilder sb = new StringBuilder();
-        sb.append(t.getString(e.memory ? R.string.notice_memory_on : R.string.notice_memory_off));
-        sb.append('\n');
-        if (!e.retention) {
-            sb.append(t.getString(R.string.notice_retention_off));
-        } else if (e.protectedApps.isEmpty()) {
-            sb.append(t.getString(R.string.notice_retention_none));
-        } else {
-            sb.append(t.getString(R.string.notice_retention_apps, Engine.appNames(this, e.protectedApps)));
-        }
-        sb.append('\n');
-        sb.append(e.underclock ? t.getString(R.string.notice_underclock_on, Engine.ghz(t, e.ucCaps))
-                : t.getString(R.string.notice_underclock_off));
-        sb.append('\n');
-        if (e.sound == Sound.ACTIVE) {
-            sb.append(t.getString(R.string.notice_sound_on, Sound.profileLabel(t)));
-        } else if (e.sound == Sound.PAUSED) {
-            sb.append(t.getString(R.string.notice_sound_paused));
-        } else {
-            sb.append(t.getString(R.string.notice_sound_off));
-        }
-        return sb.toString();
     }
 
     /** One-off notification (not ongoing) for when the app turns itself off at boot. */
@@ -239,19 +327,20 @@ public class StatusService extends Service {
         }
     }
 
-    private Notification buildNotice(Engine.State e, String body) {
+    private Notification buildNotice(String line) {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        String firstLine = body.contains("\n") ? body.substring(0, body.indexOf('\n')) : body;
-        return new Notification.Builder(this, CHANNEL)
+        int cut = line.indexOf('\n');
+        Notification.Builder b = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_brand)
-                .setContentTitle(title(e))
-                .setContentText(firstLine)
-                .setStyle(new Notification.BigTextStyle().bigText(body))
+                .setContentTitle(cut < 0 ? line : line.substring(0, cut))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
                 .setContentIntent(open)
-                .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-                .build();
+                .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        if (cut >= 0) {
+            b.setContentText(line.substring(cut + 1));
+        }
+        return b.build();
     }
 }

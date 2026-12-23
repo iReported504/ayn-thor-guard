@@ -7,7 +7,7 @@
 
 [Download APK / Descargar APK](../../releases/latest) · [English](#english) · [Español](#espanol) · [MIT License](LICENSE)
 
-`Android 13` · `Firmware 1.0.0.377` · `v1.0`
+`Android 13` · `Firmware 1.0.0.377 / 1.0.0.492` · `v1.1`
 
 </div>
 
@@ -19,10 +19,10 @@ Thor Guard is a utility for AYN Thor designed to improve the dual-screen experie
 
 All four features work independently. Enable only the ones you need.
 
-Thor Guard only aims to bring important features together in a single app. For underclocking, [ClusterTune](https://github.com/AurelioB/ClusterTune) is recommended: it is a specialized app with an established track record.
+Thor Guard brings the important features for dual-screen play together in a single app. Underclock is one of the four, and it is included so you do not need to install anything else. Already using [ClusterTune](https://github.com/AurelioB/ClusterTune)? You can keep it. It is a specialized underclocking app with an established track record. If ClusterTune is limiting the CPU, Thor Guard keeps its own Underclock off so the two do not interfere. Memory, Retention and Sound work just the same.
 
 > [!IMPORTANT]
-> **Thor Guard checks compatibility before applying any change.** It uses PServer, a service included in AYN's firmware that allows changes with elevated privileges. The application has been validated on the Thor Base, Pro and Max running Android 13 and firmware `1.0.0.377`. Read the [safety section](#safety).
+> **Thor Guard checks compatibility before applying any change.** It uses PServer, a service included in AYN's firmware that allows changes with elevated privileges. The application has been validated on the Thor Base, Pro and Max running Android 13 and firmware `1.0.0.377`, and on the Thor Base running firmware `1.0.0.492`. Read the [safety section](#safety).
 
 | Top screen | Bottom screen |
 | :---: | :---: |
@@ -36,10 +36,26 @@ Thor Guard only aims to bring important features together in a single app. For u
 
 | Feature | Description |
 | :--- | :--- |
-| **Memory** | Reduces visible application closures caused by Android's low-memory killer (`lmkd`). |
+| **Memory** | Reduces visible application closures caused by Android's low-memory killer (`lmkd`). If memory is about to run out, it closes applications so the console does not freeze. |
 | **Retention** | Protects visible applications on both screens from AYN's **Clean Memory** button. |
 | **Underclock** | Caps the CPU's maximum frequency using preset levels or manual values. |
 | **Sound** | Applies equalization and gain to the built-in speakers using the Intense and Soft profiles. |
+
+<a id="memory-modes"></a>
+
+#### Memory modes
+
+With Memory enabled, Android will not close visible applications to free up memory. If memory is about to run out, Thor Guard does it instead. The close is immediate, like Android's own, and any unsaved progress is lost. Afterwards it tells you what it closed.
+
+There are three modes. They differ in how much memory they let you use before closing anything:
+
+| Mode | When it acts |
+| :--- | :--- |
+| **Normal** | When available memory stays below 1 GB for 3 seconds, or drops to 512 MB. |
+| **Extra** | When available memory drops below 512 MB. |
+| **No limit** | When available memory drops below 60 MB. |
+
+**Normal** and **Extra** first close the application on the bottom screen and whatever just opened in the background. They close the one on top only if that is not enough. **No limit** closes everything on screen at once.
 
 #### Why does Thor Guard exist?
 
@@ -59,12 +75,12 @@ Memory and Retention address these mechanisms separately. Each feature is indepe
 
 | Model | Status |
 | :--- | :--- |
-| AYN Thor Base | **Validated** — Android 13, firmware `1.0.0.377`. |
-| AYN Thor Pro | **Validated** — same processor and firmware as the Base. |
-| AYN Thor Max | **Validated** — same processor and firmware as the Base. |
+| AYN Thor Base | **Validated** — Android 13, firmware `1.0.0.377` and `1.0.0.492`. |
+| AYN Thor Pro | `1.0.0.377`: **validated** · `1.0.0.492`: to be confirmed. Same processor and firmware as the Base. |
+| AYN Thor Max | `1.0.0.377`: **validated** · `1.0.0.492`: to be confirmed. Same processor and firmware as the Base. |
 | AYN Thor Lite | Unsupported; uses Snapdragon 865 and different firmware. |
 
-Thor Guard blocks operation on unsupported Android or firmware versions and checks the integrity of the system files used by each feature.
+If you have a Pro or a Max, the report created in **Help** helps to confirm how Thor Guard works on your console.
 
 <a id="installation"></a>
 
@@ -76,19 +92,21 @@ Thor Guard blocks operation on unsupported Android or firmware versions and chec
 4. Enable the features you need **before launching your game or emulator**.
 
 > [!WARNING]
-> Enabling or disabling Memory may close applications running in the background. Save your progress before changing this setting.
+> **Save your progress before enabling or disabling Memory.** The change may close applications running in the background.
 >
-> Thor Guard changes how Android manages RAM. With Memory enabled, Android will not close visible applications to free up memory.
->
-> If a game or emulator uses up all available memory, the console can freeze completely and require a forced restart.
->
-> A forced restart carries a real risk: unsaved progress is lost, and files being written at that moment, including save files, can be corrupted.
->
-> Use this feature with caution.
+> **[No limit](#memory-modes) is the riskiest mode.** Under heavy memory pressure, when a very demanding game fills the memory all at once, the console can freeze before Thor Guard acts and require a forced restart. It never happened in this mode during our tests, but that does not mean it cannot.
 
-While features are active, a persistent, silent notification displays their status. After a reboot, the application reapplies the selected features a few seconds after the first unlock, provided the compatibility checks succeed.
+A silent notification shows the active features. After a reboot, they turn back on by themselves a few seconds after you unlock the console.
 
-You can also manually add the **Thor Guard** tile to Android's Quick Settings panel. It controls Memory and Retention together. The **Help** screen explains each option and allows you to change the language.
+You can also manually add the **Thor Guard** tile to Android's Quick Settings panel. It controls Memory and Retention together.
+
+The **Help** screen explains each feature, lets you change the language and makes a report with your console's data. You send the report yourself; the application has no Internet access.
+
+To see which applications Thor Guard closed:
+
+1. Open **Help** and scroll to the bottom.
+2. Tap **Make report**. Nothing is sent.
+3. Look under **Last closes**. It lists the five most recent ones, with the date, the application and how much memory was left.
 
 <a id="safety"></a>
 
@@ -98,7 +116,7 @@ Thor Guard is designed to change reversible settings without altering files requ
 
 - **Firmware validation:** checks the Android and firmware versions. The compatibility lock cannot be bypassed through the application.
 - **Integrity:** each feature checks the system files it uses. If a change is detected, activation is blocked and the affected file is identified. Memory verifies `lmkd` and its configuration file using SHA-256.
-- **Normal shutdown:** removes changes during shutdown and reapplies them only after the next unlock and compatibility checks.
+- **Normal shutdown:** removes changes during shutdown and reapplies them only after the next unlock and compatibility checks. With Retention enabled, the Clean Memory list may keep the applications that were on screen until that unlock.
 - **Unexpected power loss:** Memory and Retention settings may persist until Thor Guard checks the system. CPU caps and the audio effect are removed on power-off.
 - **Uninstallation or data clearing:** a helper process detects the operation and is designed to remove Thor Guard's changes.
 - **Permissions:** start on boot, notifications, persistent notification handling, and audio settings modification. The app does not request Internet access.
@@ -106,7 +124,7 @@ Thor Guard is designed to change reversible settings without altering files requ
 > [!CAUTION]
 > **Before installing an OTA firmware update**, uninstall Thor Guard and verify that its changes have been removed. Do not reinstall it until a version has been validated for the new firmware.
 >
-> If you update with something enabled and the new firmware still includes PServer, Thor Guard turns it off on boot and notifies you. It does not touch your games or data.
+> If you update with something enabled to a firmware this version is not validated for, and that firmware still includes PServer, Thor Guard turns it off on boot and notifies you. It does not touch your games or data.
 >
 > AYN update path: **Settings → System → Odin FOTA** (the system update entry).
 
@@ -116,12 +134,12 @@ Thor Guard is designed to change reversible settings without altering files requ
 
 If a feature cannot be enabled, first check the firmware version and the application's compatibility messages.
 
-To remove changes, disable the features in Thor Guard or uninstall the application. In version 1.0 uninstallation tests, cleanup completed in under 20 seconds.
+To remove changes, disable the features in Thor Guard or uninstall the application. In version 1.1 uninstallation tests, cleanup took between 1 and 31 seconds; after uninstalling, wait one minute.
 
 <details>
 <summary><strong>Manual recovery through ADB (last resort)</strong></summary>
 
-Use this procedure only if Thor Guard cannot be opened and settings remain applied, for example after unexpected power loss. These commands are specific to the validated firmware; do not assume they are valid for other versions.
+Use this procedure only if Thor Guard cannot be opened and settings remain applied, for example after unexpected power loss. These commands were run on both validated firmware versions; do not assume they are valid for other versions.
 
 > [!WARNING]
 > Save your progress and close your games. Changing `lmkd` settings may terminate background processes. This procedure also deletes the entire Clean Memory allowlist, including manually added applications.
@@ -150,7 +168,7 @@ Use this procedure only if Thor Guard cannot be opened and settings remain appli
    adb shell settings get system app_whiteList
    ```
 
-   The first command should return empty values (`[]`) or no output; the second should return `null`.
+   The first command should return empty values (`[]`) or no output; the second should return `null`. On firmware `1.0.0.492` a line with `thrashing_limit_critical` is normal: it does not belong to Thor Guard.
 
 </details>
 
@@ -168,9 +186,11 @@ Uses PServer to apply the following values:
 | `lmkd_native/use_new_strategy` | `false` |
 | `lmkd_native/critical` | `201` |
 
-For `lmkd` to read these values, Thor Guard also changes `kill_timeout_ms` from 100 to 101, the setting that triggers the reload.
+For `lmkd` to read these values, Thor Guard also changes `kill_timeout_ms` from 100 to 101, the setting that triggers the reload. On firmware `1.0.0.492` it writes the same two values directly to the system properties `lmkd` reads and asks it to reload them; `kill_timeout_ms` is not used there.
 
 On the analyzed firmware, this configuration restricts `lmkd` terminations to processes with an `oom_score_adj` of 201 or higher. Visible applications have values of 200 or lower. It does not disable the kernel's out-of-memory termination mechanism.
+
+Since version 1.1, while Memory is enabled, two small processes watch the memory that is left (free swap plus the RAM that can still be used) and act when it falls below the line of the [selected mode](#memory-modes).
 
 </details>
 
@@ -214,11 +234,11 @@ It includes the Intense and Soft profiles. It is designed to suspend the effect 
 
 ### 7. Testing and performance
 
-Thor Guard has been tested on an AYN Thor Base running the validated firmware. Testing covered all four features, protection of apps on both screens from Clean Memory, settings restoration, behavior during reboots, app updates, and uninstallation, and the manual ADB recovery procedure.
+Thor Guard has been tested on an AYN Thor Base running both validated firmware versions. Testing covered all four features, closing applications before memory runs out, protection of apps on both screens from Clean Memory, settings restoration, behavior during reboots, app updates, and uninstallation, and the manual ADB recovery procedure.
 
-With all four features enabled and no audio playing, Thor Guard uses about 0.3% of one CPU core. With all of them disabled it uses no CPU. Initial Underclock tests show lower temperatures with lower frequency caps, although the impact depends on the game and workload.
+With Memory and Retention enabled and memory to spare, Thor Guard uses about 0.3% of one CPU core. When memory is almost full it checks more often and uses about 4% of one core. With everything disabled it uses no CPU. Initial Underclock tests show lower temperatures with lower frequency caps, although the impact depends on the game and workload.
 
-The screen with the console rotated, extended sessions, and audio behavior across all usage conditions remain unverified.
+In one night in standby with everything enabled (firmware `1.0.0.377`, 9 hours 49 minutes), the battery went from 100% to 99% and nothing was closed. Extended gaming sessions remain unverified.
 
 <a id="building"></a>
 
@@ -256,10 +276,10 @@ Thor Guard es una utilidad para AYN Thor diseñada para mejorar la experiencia d
 
 Las cuatro funciones son independientes: puedes activar únicamente las que necesites.
 
-Thor Guard solo busca unificar funciones importantes en una sola aplicación. Para el underclock se recomienda [ClusterTune](https://github.com/AurelioB/ClusterTune), una aplicación especializada que ya tiene trayectoria.
+Thor Guard unifica en una sola aplicación las funciones importantes para jugar con dos pantallas. Underclock es una de las cuatro, y viene incluida para que no necesites instalar nada más. ¿Ya utilizas [ClusterTune](https://github.com/AurelioB/ClusterTune)? Puedes conservarlo. Es una aplicación especializada en underclock que ya tiene trayectoria. Si ClusterTune está limitando la CPU, Thor Guard deja apagado su propio Underclock para no interferir. Memoria, Retención y Sonido funcionan igual.
 
 > [!IMPORTANT]
-> **Thor Guard comprueba la compatibilidad antes de aplicar cualquier cambio.** Utiliza PServer, un servicio incluido en el firmware de AYN que permite realizar cambios con privilegios elevados. La aplicación está validada en la Thor Base, Pro y Max con Android 13 y firmware `1.0.0.377`. Lee la sección de [seguridad](#seguridad).
+> **Thor Guard comprueba la compatibilidad antes de aplicar cualquier cambio.** Utiliza PServer, un servicio incluido en el firmware de AYN que permite realizar cambios con privilegios elevados. La aplicación está validada en la Thor Base, Pro y Max con Android 13 y firmware `1.0.0.377`, y en la Thor Base con el firmware `1.0.0.492`. Lee la sección de [seguridad](#seguridad).
 
 | Pantalla superior | Pantalla inferior |
 | :---: | :---: |
@@ -273,10 +293,26 @@ Thor Guard solo busca unificar funciones importantes en una sola aplicación. Pa
 
 | Función | Descripción |
 | :--- | :--- |
-| **Memoria** | Reduce los cierres de aplicaciones visibles provocados por el gestor de memoria de Android (`lmkd`). |
+| **Memoria** | Reduce los cierres de aplicaciones visibles provocados por el gestor de memoria de Android (`lmkd`). Si la memoria está a punto de agotarse, cierra aplicaciones para que la consola no se congele. |
 | **Retención** | Protege las aplicaciones visibles en ambas pantallas frente al botón **Clean Memory** de AYN. |
 | **Underclock** | Limita la frecuencia máxima de la CPU mediante niveles predefinidos o valores manuales. |
 | **Sonido** | Aplica ecualización y ganancia a los altavoces integrados mediante los perfiles Intenso y Suave. |
+
+<a id="modos-de-memoria"></a>
+
+#### Modos de Memoria
+
+Con Memoria activada, Android no cerrará las aplicaciones visibles para liberar memoria. Si la memoria está a punto de agotarse, lo hace Thor Guard. El cierre es inmediato, como los de Android, y se pierde lo que no hayas guardado. Después te avisa de lo que cerró.
+
+Hay tres modos. Se diferencian en cuánta memoria dejan usar antes de cerrar algo:
+
+| Modo | Cuándo actúa |
+| :--- | :--- |
+| **Normal** | Cuando queda menos de 1 GB de memoria disponible durante 3 segundos, o baja a 512 MB. |
+| **Extra** | Cuando quedan menos de 512 MB disponibles. |
+| **Sin límite** | Cuando quedan menos de 60 MB disponibles. |
+
+**Normal** y **Extra** cierran primero la aplicación de la pantalla inferior y lo que se acaba de abrir en segundo plano. La de la superior, solo si no basta. **Sin límite** cierra a la vez todo lo que hay en pantalla.
 
 #### ¿Por qué existe Thor Guard?
 
@@ -296,12 +332,12 @@ Memoria y Retención actúan sobre estos mecanismos por separado. Cada función 
 
 | Modelo | Estado |
 | :--- | :--- |
-| AYN Thor Base | **Validado** — Android 13, firmware `1.0.0.377`. |
-| AYN Thor Pro | **Validado** — mismo procesador y firmware que la Base. |
-| AYN Thor Max | **Validado** — mismo procesador y firmware que la Base. |
+| AYN Thor Base | **Validado** — Android 13, firmware `1.0.0.377` y `1.0.0.492`. |
+| AYN Thor Pro | `1.0.0.377`: **validado** · `1.0.0.492`: por confirmar. Mismo procesador y firmware que la Base. |
+| AYN Thor Max | `1.0.0.377`: **validado** · `1.0.0.492`: por confirmar. Mismo procesador y firmware que la Base. |
 | AYN Thor Lite | No compatible; utiliza Snapdragon 865 y un firmware diferente. |
 
-Thor Guard bloquea su funcionamiento en versiones de Android o firmware no admitidas y comprueba la integridad de los archivos del sistema que utiliza cada función.
+Si tienes una Pro o una Max, el informe que se crea en **Ayuda** ayuda a confirmar cómo funciona Thor Guard en tu consola.
 
 <a id="instalacion"></a>
 
@@ -313,19 +349,21 @@ Thor Guard bloquea su funcionamiento en versiones de Android o firmware no admit
 4. Activa las funciones que necesites **antes de iniciar el juego o emulador**.
 
 > [!WARNING]
-> Activar o desactivar Memoria puede provocar el cierre de aplicaciones que estén en segundo plano. Guarda tu progreso antes de cambiar este ajuste.
+> **Guarda tu progreso antes de activar o desactivar Memoria.** El cambio puede cerrar aplicaciones que estén en segundo plano.
 >
-> Thor Guard modifica la forma en que Android gestiona la memoria RAM. Con Memoria activada, Android no cerrará las aplicaciones visibles para liberar memoria.
->
-> Si un juego o emulador agota toda la memoria disponible, la consola puede congelarse por completo y necesitar un reinicio forzado.
->
-> Un reinicio forzado tiene un riesgo real: se pierde el progreso no guardado y pueden dañarse los archivos que se estén escribiendo en ese momento, incluidas las partidas guardadas.
->
-> Utiliza esta función con precaución.
+> **[Sin límite](#modos-de-memoria) es el modo con más riesgo.** En episodios fuertes, cuando un juego muy pesado llena la memoria de golpe, la consola puede congelarse antes de que Thor Guard actúe y necesitar un reinicio forzado. En nuestras pruebas en este modo nunca pasó, pero eso no significa que no pueda pasar.
 
-Cuando hay funciones activas, una notificación persistente y silenciosa indica su estado. Tras reiniciar, la aplicación vuelve a aplicar las funciones seleccionadas unos segundos después del primer desbloqueo, siempre que las comprobaciones de compatibilidad sean satisfactorias.
+Una notificación silenciosa muestra las funciones activas. Al reiniciar, se vuelven a activar solas unos segundos después de desbloquear la consola.
 
-También puedes añadir manualmente el mosaico **Thor Guard** al panel de ajustes rápidos de Android. Este controla Memoria y Retención de forma conjunta. La pantalla **Ayuda** permite consultar el funcionamiento de las opciones y cambiar el idioma.
+También puedes añadir manualmente el mosaico **Thor Guard** al panel de ajustes rápidos de Android. Este controla Memoria y Retención de forma conjunta.
+
+La pantalla **Ayuda** explica cada función, permite cambiar el idioma y crea un informe con los datos de tu consola. El informe lo envías tú; la aplicación no tiene acceso a Internet.
+
+Para ver qué aplicaciones cerró Thor Guard:
+
+1. Abre **Ayuda** y baja hasta el final.
+2. Pulsa **Crear informe**. No se envía nada.
+3. Mira en **Últimos cierres**. Salen los cinco más recientes, con la fecha, la aplicación y cuánta memoria quedaba.
 
 <a id="seguridad"></a>
 
@@ -335,7 +373,7 @@ Thor Guard está diseñado para modificar ajustes reversibles, sin alterar archi
 
 - **Validación del firmware:** comprueba la versión de Android y el firmware. No admite saltarse el bloqueo de compatibilidad.
 - **Integridad:** cada función comprueba los archivos del sistema que utiliza. Si detecta una modificación, impide su activación e informa del archivo afectado. Memoria verifica `lmkd` y su archivo de configuración mediante SHA-256.
-- **Apagado normal:** retira los cambios durante el apagado y solo los reaplica después del desbloqueo y las comprobaciones del siguiente arranque.
+- **Apagado normal:** retira los cambios durante el apagado y solo los reaplica después del desbloqueo y las comprobaciones del siguiente arranque. Con Retención activada, la lista de Clean Memory puede conservar las aplicaciones que estaban en pantalla hasta ese desbloqueo.
 - **Apagado inesperado:** los ajustes de Memoria y Retención pueden permanecer hasta que Thor Guard revise el sistema. Los límites de CPU y el efecto de audio se eliminan al apagar.
 - **Desinstalación o borrado de datos:** un proceso auxiliar detecta la operación y está diseñado para retirar los cambios de la aplicación.
 - **Permisos:** inicio con el dispositivo, notificaciones, mantenimiento del aviso persistente y modificación de ajustes de audio. No solicita acceso a Internet.
@@ -343,7 +381,7 @@ Thor Guard está diseñado para modificar ajustes reversibles, sin alterar archi
 > [!CAUTION]
 > **Antes de actualizar el firmware por OTA**, desinstala Thor Guard y verifica que sus cambios se hayan retirado. No vuelvas a instalarlo hasta que exista una versión validada para el nuevo firmware.
 >
-> Si actualizas con algo activado y el firmware nuevo conserva PServer, Thor Guard lo desactiva al arrancar y te avisa. No toca tus juegos ni tus datos.
+> Si actualizas con algo activado a un firmware para el que esta versión no está validada, y ese firmware conserva PServer, Thor Guard lo desactiva al arrancar y te avisa. No toca tus juegos ni tus datos.
 >
 > Ruta de actualización de AYN: **Configuración → Sistema → Actualización del sistema**.
 
@@ -353,12 +391,12 @@ Thor Guard está diseñado para modificar ajustes reversibles, sin alterar archi
 
 Si una función no se activa, comprueba primero la versión del firmware y los mensajes de compatibilidad de la aplicación.
 
-Si necesitas retirar los cambios, desactiva las funciones desde Thor Guard o desinstala la aplicación. En las pruebas de desinstalación de la versión 1.0, la limpieza finalizó en menos de 20 segundos.
+Si necesitas retirar los cambios, desactiva las funciones desde Thor Guard o desinstala la aplicación. En las pruebas de desinstalación de la versión 1.1, la limpieza tardó entre 1 y 31 segundos; después de desinstalar, espera un minuto.
 
 <details>
 <summary><strong>Recuperación manual mediante ADB (último recurso)</strong></summary>
 
-Utiliza este procedimiento únicamente si Thor Guard no puede abrirse y quedan ajustes aplicados, por ejemplo, tras un apagado inesperado. Las órdenes corresponden al firmware validado; no deben asumirse válidas para otras versiones.
+Utiliza este procedimiento únicamente si Thor Guard no puede abrirse y quedan ajustes aplicados, por ejemplo, tras un apagado inesperado. Las órdenes se ejecutaron en los dos firmwares validados; no deben asumirse válidas para otras versiones.
 
 > [!WARNING]
 > Guarda tu progreso y cierra los juegos. Los cambios de configuración de `lmkd` pueden cerrar procesos en segundo plano. El procedimiento también borra la lista completa de aplicaciones protegidas de Clean Memory, incluidas las añadidas manualmente.
@@ -387,7 +425,7 @@ Utiliza este procedimiento únicamente si Thor Guard no puede abrirse y quedan a
    adb shell settings get system app_whiteList
    ```
 
-   La primera orden debe devolver valores vacíos (`[]`) o ninguna salida; la segunda debe devolver `null`.
+   La primera orden debe devolver valores vacíos (`[]`) o ninguna salida; la segunda debe devolver `null`. En el firmware `1.0.0.492` es normal una línea con `thrashing_limit_critical`: no pertenece a Thor Guard.
 
 </details>
 
@@ -405,9 +443,11 @@ Utiliza PServer para aplicar los siguientes valores:
 | `lmkd_native/use_new_strategy` | `false` |
 | `lmkd_native/critical` | `201` |
 
-Para que `lmkd` lea estos valores, Thor Guard cambia también `kill_timeout_ms` de 100 a 101: es el ajuste que provoca la recarga.
+Para que `lmkd` lea estos valores, Thor Guard cambia también `kill_timeout_ms` de 100 a 101: es el ajuste que provoca la recarga. En el firmware `1.0.0.492` escribe esos mismos dos valores directamente en las propiedades del sistema que lee `lmkd` y le pide que las recargue; ahí no se utiliza `kill_timeout_ms`.
 
 En el firmware analizado, esta configuración restringe las terminaciones de `lmkd` a procesos con `oom_score_adj` igual o superior a 201. Las aplicaciones visibles tienen valores de 200 o inferiores. No desactiva el mecanismo de terminación por falta de memoria del kernel.
+
+Desde la versión 1.1, mientras Memoria está activada, dos procesos pequeños vigilan la memoria que queda (swap libre más la RAM que todavía se puede usar) y actúan cuando baja de la línea del [modo elegido](#modos-de-memoria).
 
 </details>
 
@@ -451,11 +491,11 @@ Incluye los perfiles Intenso y Suave. Está diseñado para suspender el efecto c
 
 ### 7. Pruebas y rendimiento
 
-Thor Guard se ha probado en una AYN Thor Base con el firmware validado. Se ha comprobado el funcionamiento de las cuatro funciones, la protección de aplicaciones en ambas pantallas frente a Clean Memory, la restauración de ajustes, el comportamiento durante reinicios, actualizaciones de la app y desinstalaciones, y el procedimiento de recuperación mediante ADB.
+Thor Guard se ha probado en una AYN Thor Base con los dos firmwares validados. Se ha comprobado el funcionamiento de las cuatro funciones, el cierre de aplicaciones antes de que se agote la memoria, la protección de aplicaciones en ambas pantallas frente a Clean Memory, la restauración de ajustes, el comportamiento durante reinicios, actualizaciones de la app y desinstalaciones, y el procedimiento de recuperación mediante ADB.
 
-Con las cuatro funciones activadas y sin audio en reproducción, Thor Guard utiliza alrededor del 0,3 % de un núcleo de la CPU. Con todas desactivadas no consume CPU. Las pruebas iniciales de Underclock muestran una reducción de temperatura al aplicar límites más bajos, aunque su impacto depende del juego y de la carga de trabajo.
+Con Memoria y Retención activadas y memoria de sobra, Thor Guard utiliza alrededor del 0,3 % de un núcleo de la CPU. Cuando la memoria está casi llena revisa más seguido y utiliza alrededor del 4 % de un núcleo. Con todo desactivado no consume CPU. Las pruebas iniciales de Underclock muestran una reducción de temperatura al aplicar límites más bajos, aunque su impacto depende del juego y de la carga de trabajo.
 
-La pantalla con la consola girada, las sesiones prolongadas y el comportamiento del audio en todas las condiciones de uso siguen pendientes de validación.
+En una noche en reposo con todo activado (firmware `1.0.0.377`, 9 horas y 49 minutos), la batería bajó del 100 % al 99 % y no se cerró nada. Las sesiones de juego prolongadas siguen pendientes de validación.
 
 <a id="compilacion"></a>
 

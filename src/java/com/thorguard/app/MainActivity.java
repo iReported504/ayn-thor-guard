@@ -1,7 +1,9 @@
 package com.thorguard.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
@@ -27,6 +29,7 @@ import android.provider.Settings;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
 import android.text.style.StyleSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -40,6 +43,7 @@ import android.widget.Space;
 import android.widget.TextView;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -57,6 +61,10 @@ import java.util.Locale;
  *
  * The background is pure black and there are no cards: the screens are AMOLED and what is off
  * lights no pixels.
+ *
+ * Memory carries the freeze watchdog: a memory bar with the mark where the chosen mode closes,
+ * and the three modes as one-tap buttons. Help shows one sentence per function and opens the rest
+ * with a tap; from there the report for other Thor owners is made and shared.
  */
 public class MainActivity extends Activity {
     private static final String PERMISSION = "android.permission.POST_NOTIFICATIONS";
@@ -70,8 +78,19 @@ public class MainActivity extends Activity {
     private static final int DIM_2 = 0xFF8E8E98;
     private static final int LINE = 0xFF1E1E24;
     private static final int TRACK = 0xFF0E0E11;
+    /**
+     * The card that holds each function (a grey "blanket" per function, like the menu of AYN's
+     * button; common region). Very dark grey on the pure black
+     * background, a little lighter than TRACK so the tracks inside still show.
+     */
+    private static final int CARD = 0xFF16161B;
+    /** The memory bar's empty part, and the reserve the mode keeps free after its mark. */
+    private static final int BAR_TRACK = 0xFF2C2C34;
+    private static final int BAR_RESERVE = 0xFFB9A2FF;
     private static final int PRESSED = 0xFF1C1C22;
     private static final int BORDER = 0xFF2C2C33;
+    /** Edge of the outline buttons (Help, Back): a lighter grey than BORDER. */
+    private static final int OUTLINE = 0xFF6E6E78;
     private static final int SELECTED = 0xFF8A8A94;
     private static final int ACCENT = 0xFFB9A2FF;
     /** Veil of the gamepad focus: the accent at 14 %. Over black it reads as a very dark purple. */
@@ -82,6 +101,7 @@ public class MainActivity extends Activity {
     private static final Typeface FACE_BOLD = Typeface.DEFAULT_BOLD;
     private static final Typeface FACE_MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     private static final Typeface FACE_CONDENSED = Typeface.create("sans-serif-condensed-medium", Typeface.NORMAL);
+    private static final Typeface FACE_CONDENSED_BOLD = Typeface.create("sans-serif-condensed", Typeface.BOLD);
 
     private static final int WIDE = 0;
     private static final int TWO_ZONES = 1;
@@ -113,6 +133,14 @@ public class MainActivity extends Activity {
     private TextView underclockStatus;
     private TextView soundStatus;
     private TextView pserverWarning;
+    private MemoryBarView memoryBar;
+    private TextView memoryNumbers;
+    /** What is left before the chosen mode closes something: bold, at the end of the numbers. */
+    private TextView memoryLeft;
+    private TextView modeSentence;
+    private final TextView[] modeButtons = new TextView[Watchdog.MODES.length];
+    private long modeBusyUntil;
+    private boolean inReport;
     private FlowLayout appChips;
     private String appChipsShown = "";
     private final View[] levelButtons = new View[Engine.LEVELS.length];
@@ -138,6 +166,10 @@ public class MainActivity extends Activity {
     private long retentionBusyUntil;
     private long underclockBusyUntil;
     private long soundBusyUntil;
+    /** A sound profile or the extra volume was just changed: until then the sound card ignores taps. */
+    private long soundOptionsUntil;
+    /** How long a sound change takes: the switch and the options use the same wait. */
+    private static final long SOUND_HOLD_MS = 1500;
     /** Until when the notice that another app adjusts the sound is highlighted (just refused). */
     private volatile long soundRefusedUntil;
     private Engine.State last;
@@ -167,6 +199,16 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(BLACK);
         getWindow().setNavigationBarColor(BLACK);
         proceed();
+    }
+
+    /**
+     * The view states Android saved are not given back after the process was killed. The screen is
+     * always built again from the real state, and its view ids are generated anew in each process,
+     * so a saved state could land on another view: a switch given a button's state crashes the
+     * screen, and a switch given "on" would run its script. Not calling super restores nothing.
+     */
+    @Override
+    protected void onRestoreInstanceState(Bundle savedInstanceState) {
     }
 
     /** Decides which screen is due. Nothing is turned on in the system without passing the check. */
@@ -223,7 +265,9 @@ public class MainActivity extends Activity {
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        if (inMain || inEditor || inHelp) {
+        if (inReport) {
+            openReport();
+        } else if (inMain || inEditor || inHelp) {
             showMain(Compat.check());
             refresh();
         } else {
@@ -233,7 +277,9 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (inEditor || inHelp) {
+        if (inReport) {
+            openHelp();
+        } else if (inEditor || inHelp) {
             backToMain();
         } else {
             super.onBackPressed();
@@ -261,11 +307,15 @@ public class MainActivity extends Activity {
         inEditor = false;
         inHelp = false;
         h.removeCallbacks(cycle);
-        final boolean notThor = c.level() == Compat.BLOCKED;
+        final boolean notThor = !c.isThor;
         // A Thor with a different processor: today, the Thor Lite. Its firmware already blocked it;
         // here it is told plainly that the app is not for it, instead of being asked to wait for
         // another version.
-        final boolean otherChip = !notThor && !c.chipTested;
+        final boolean otherChip = c.isThor && !c.chipTested;
+        // A Thor Base, Pro or Max whose AYN service does not answer: it is told to restart the
+        // console, not that it is the wrong device. Without the service nothing can be turned off
+        // from here, so nothing is said about changes.
+        final boolean noService = c.isThor && c.chipTested && !c.pserver;
         LinearLayout column = column();
         column.addView(text(getString(notThor ? R.string.block_title_device
                 : otherChip ? R.string.block_title_chip : R.string.block_title_safety), 20, TEXT, FACE_BOLD));
@@ -281,6 +331,16 @@ public class MainActivity extends Activity {
                 Build.VERSION.RELEASE, Build.VERSION.SDK_INT)));
         list.addView(checkLine(c.firmwareTested, getString(c.firmwareTested ? R.string.block_firmware_ok
                 : R.string.block_firmware_bad, c.firmware)));
+        if (c.isThor && c.chipTested && !c.firmwareTested) {
+            // A Thor Base, Pro or Max with a firmware build that is not in the list: the build as
+            // the app sees it, whole (name, fingerprint and kernel). The report cannot be reached
+            // from this screen, and these three lines are what tells one build from another.
+            TextView build = text(Build.DISPLAY + "\n" + Build.FINGERPRINT + "\n" + System.getProperty("os.version", "?"),
+                    10, DIM, Typeface.MONOSPACE);
+            build.setTextIsSelectable(true);
+            build.setPadding(dp(16), 0, 0, dp(3));
+            list.addView(build);
+        }
         list.addView(checkLine(c.pserver, getString(c.pserver ? R.string.block_pserver_ok : R.string.block_pserver_bad)));
         column.addView(divider(12));
         column.addView(list, margin(8));
@@ -288,6 +348,8 @@ public class MainActivity extends Activity {
 
         if (notThor) {
             column.addView(paragraph(getString(R.string.block_not_thor), RED), margin(12));
+        } else if (noService) {
+            column.addView(paragraph(getString(R.string.pserver_warning), AMBER), margin(12));
         } else {
             if (otherChip) {
                 column.addView(paragraph(getString(R.string.block_other_chip), AMBER), margin(12));
@@ -308,8 +370,11 @@ public class MainActivity extends Activity {
                 });
             }
         }
-        column.addView(paragraph(getString(otherChip ? R.string.block_no_lite : R.string.block_update_hint), BRAND),
-                margin(8));
+        // A Thor Lite is told that there is no version for it. A Thor with an untested firmware gets
+        // no advice about updating here: it has been updated already.
+        if (otherChip) {
+            column.addView(paragraph(getString(R.string.block_no_lite), BRAND), margin(8));
+        }
 
         TextView exit = filledButton(getString(R.string.exit));
         exit.setOnClickListener(new View.OnClickListener() {
@@ -518,80 +583,69 @@ public class MainActivity extends Activity {
             root.addView(header);
             root.addView(pserverWarning, margin(4));
 
-            LinearLayout memoryBlock = block(memoryTitle, memorySwitch, memoryStatus, null);
-            memoryBlock.setPadding(0, 0, dp(8), 0);
-            LinearLayout retentionBlock = block(retentionTitle, retentionSwitch, retentionStatus, appChips);
-            // The line that separates the two halves goes in a box of its own: the block's
-            // background is the focus frame. Padding is set after the background.
-            FrameLayout retentionSide = new FrameLayout(this);
-            retentionSide.setBackground(new SideLine(LINE, dp(1), false));
-            retentionSide.setPadding(dp(28), 0, 0, 0);
-            // Each block is as tall as its content: that way the focus frame hugs it and leaves no
-            // empty gap below. The line does take the full height.
-            retentionSide.addView(retentionBlock, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT));
+            // The two protections side by side, each in its card (the cards replace the line between
+            // them), as tall as each other.
             LinearLayout pair = row();
-            pair.setMinimumHeight(dp(96));
-            pair.addView(memoryBlock, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            // Width by content (Retention had a lot of empty room): Memory two
+            // thirds, Retention one third; its apps fill more rows there, its content stays on top.
+            pair.addView(card(memoryBlock()), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2f));
             LinearLayout.LayoutParams pr = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-            pr.leftMargin = dp(28);
-            pair.addView(retentionSide, pr);
+            pr.leftMargin = dp(12);
+            pair.addView(card(block(retentionTitle, retentionSwitch, retentionStatus, appChips)), pr);
             FrameLayout hero = new FrameLayout(this);
             hero.addView(pair, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL));
             root.addView(hero, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-            noClip(root, hero, pair, retentionSide);
 
-            root.addView(divider(0));
-            root.addView(toolRow(underclockTitle, underclockSwitch, underclockStatus, levelSegments()));
-            root.addView(divider(0));
-            root.addView(toolRow(soundTitle, soundSwitch, soundStatus, soundControls(true, 48, 14)));
+            root.addView(card(toolRow(underclockTitle, underclockSwitch, underclockStatus, levelSegments())), margin(8));
+            root.addView(card(toolRow(soundTitle, soundSwitch, soundStatus, soundControls(true, 48, 14))), margin(6));
             root.addView(footer(c, 11.5f), margin(4));
         } else if (mode == TWO_ZONES) {
-            root.setPadding(dp(14), dp(8), dp(14), dp(8));
+            root.setPadding(dp(14), dp(6), dp(14), dp(4));
             root.addView(pserverWarning);
-
-            // Thor Guard's side: the name on top, the two protections centred in the column and the
-            // help at the bottom, away from the underclock switch.
-            LinearLayout leftSide = column();
-            leftSide.setPadding(0, 0, dp(14), 0);
-            leftSide.setBackground(new SideLine(LINE, dp(1), true));
+            // The name on the left and Help on the right, over the underclock card with a gap, so a
+            // tap meant for one does not land on the other.
+            LinearLayout header = row();
+            header.setGravity(Gravity.CENTER_VERTICAL);
             TextView brand = appName(14);
             brand.setMinHeight(dp(32));
-            leftSide.addView(brand);
-            // Three equal gaps: name, Memory, Retention and Help are spread over the whole column,
-            // with no big empty space above or below.
-            leftSide.addView(new Space(this), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-            leftSide.addView(block(memoryTitle, memorySwitch, memoryStatus, null));
-            leftSide.addView(new Space(this), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-            leftSide.addView(block(retentionTitle, retentionSwitch, retentionStatus, appChips));
-            leftSide.addView(new Space(this), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-            leftSide.addView(helpButton, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-            LinearLayout rightSide = column();
-            TextView caption = text(getString(R.string.tools), 13, DIM, FACE_MEDIUM);
-            caption.setGravity(Gravity.CENTER_VERTICAL);
-            caption.setMinHeight(dp(32));
-            rightSide.addView(caption);
-            addTools(rightSide);
-
-            LinearLayout primary = row();
-            primary.addView(leftSide, new LinearLayout.LayoutParams(dp(196), ViewGroup.LayoutParams.MATCH_PARENT));
-            LinearLayout.LayoutParams pd = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            pd.leftMargin = dp(14);
-            primary.addView(rightSide, pd);
-            root.addView(primary, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-            root.addView(footer(c, 11f), margin(6));
-            noClip(root, primary, leftSide, rightSide);
-            // With the D-pad, down from Memory goes to Retention and then to Help. Left to itself,
-            // Android jumped to the table on the right because it is closer.
+            header.addView(brand, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            header.addView(helpButton);
+            root.addView(header);
+            // A 2 x 2 grid: Memory and Underclock in one row, as tall as each
+            // other; Retention and Sound in the next, also as tall as each other. Protection stays
+            // on the left and the tools on the right.
+            LinearLayout first = row();
+            first.addView(card(memoryBlock()), new LinearLayout.LayoutParams(dp(214), ViewGroup.LayoutParams.MATCH_PARENT));
+            LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+            p1.leftMargin = dp(10);
+            first.addView(underclockCard(), p1);
+            root.addView(first, margin(6));
+            LinearLayout second = row();
+            second.addView(card(block(retentionTitle, retentionSwitch, retentionStatus, appChips)),
+                    new LinearLayout.LayoutParams(dp(214), ViewGroup.LayoutParams.MATCH_PARENT));
+            LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+            p2.leftMargin = dp(10);
+            second.addView(soundCard(), p2);
+            root.addView(second, margin(6));
+            root.addView(new Space(this), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+            root.addView(footer(c, 11f), margin(4));
+            noClip(root, first, second);
+            // With the D-pad, down from Memory goes to its modes and then to Retention; Help, top
+            // right, sits over the underclock switch.
             memorySwitch.setId(View.generateViewId());
             retentionSwitch.setId(View.generateViewId());
             helpButton.setId(View.generateViewId());
-            memorySwitch.setNextFocusDownId(retentionSwitch.getId());
-            retentionSwitch.setNextFocusUpId(memorySwitch.getId());
-            retentionSwitch.setNextFocusDownId(helpButton.getId());
-            helpButton.setNextFocusUpId(retentionSwitch.getId());
+            underclockSwitch.setId(View.generateViewId());
+            View chosenMode = modeButtons[Math.max(0, Watchdog.modeIndex(Engine.wdMode(this)))];
+            memorySwitch.setNextFocusDownId(chosenMode.getId());
+            for (View m : modeButtons) {
+                m.setNextFocusUpId(memorySwitch.getId());
+                m.setNextFocusDownId(retentionSwitch.getId());
+            }
+            retentionSwitch.setNextFocusUpId(chosenMode.getId());
+            helpButton.setNextFocusDownId(underclockSwitch.getId());
+            underclockSwitch.setNextFocusUpId(helpButton.getId());
         } else {
             root.setPadding(dp(14), dp(8), dp(14), dp(10));
             LinearLayout header = row();
@@ -600,12 +654,9 @@ public class MainActivity extends Activity {
             header.addView(helpButton);
             root.addView(header);
             root.addView(pserverWarning, margin(4));
-            // Ten dp above Memory: the focus frame sticks out six and must not touch the header.
-            root.addView(block(memoryTitle, memorySwitch, memoryStatus, null), margin(10));
-            root.addView(block(retentionTitle, retentionSwitch, retentionStatus, appChips), margin(12));
-            noClip(root);
-            root.addView(divider(12));
-            root.addView(text(getString(R.string.tools), 13, DIM, FACE_MEDIUM), margin(10));
+            root.addView(card(memoryBlock()), margin(10));
+            root.addView(card(block(retentionTitle, retentionSwitch, retentionStatus, appChips)), margin(8));
+            root.addView(text(getString(R.string.tools), 13, DIM, FACE_MEDIUM), margin(14));
             addTools(root);
             root.addView(new Space(this), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
             root.addView(footer(c, 11f), margin(12));
@@ -684,12 +735,226 @@ public class MainActivity extends Activity {
         return b;
     }
 
+    /**
+     * Memory with the freeze watchdog: the protection's block (name, switch, sentence, framed
+     * by the gamepad focus as before) and under it, outside the frame and with room around it, the
+     * memory bar with its numbers, the three modes and one short line about the chosen one.
+     * Laid out again because everything looked cramped, following these design laws:
+     * - proximity and common region: the bar and its numbers are one group, the modes another, each
+     *   with clear room before the next; the switch keeps a wide gap from the bar, so a tap meant
+     *   for the bar or the modes does not land on it;
+     * - cognitive load and progressive disclosure: one mark on the bar, one short line per mode; the
+     *   numbers are in Help;
+     * - similarity: the modes are drawn like the underclock levels, words and no numbers;
+     * - serial position and uniform connection: from the most careful to the one that waits longest,
+     *   the same way the mark moves on the bar;
+     * - default effect: "Normal" is set on install.
+     */
+    private LinearLayout memoryBlock() {
+        LinearLayout box = column();
+        box.addView(block(memoryTitle, memorySwitch, memoryStatus, null));
+        box.addView(memoryControls(), margin(mode == WIDE ? 12 : 14));
+        noClip(box);
+        return box;
+    }
+
+    /**
+     * Memory's options: the bar with its numbers, the three modes and one short line about the chosen
+     * one. The numbers go under the bar, used and total on the left and what is left on the right,
+     * on every screen.
+     */
+    private LinearLayout memoryControls() {
+        boolean narrow = mode == TWO_ZONES;
+        boolean wide = mode == WIDE;
+        LinearLayout box = column();
+        // The empty part a little lighter than the card, so the end of the bar shows; the reserve
+        // after the mark in the same purple as the mark, one colour.
+        memoryBar = new MemoryBarView(this, BAR_TRACK, DIM_2, ACCENT, BAR_RESERVE);
+        memoryBar.setContentDescription(getString(R.string.wd_bar_description));
+        memoryNumbers = text("", 12, DIM, FACE_CONDENSED);
+        memoryLeft = text("", 12, TEXT, FACE_CONDENSED_BOLD);
+        box.addView(memoryBar);
+        LinearLayout numbersRow = row();
+        numbersRow.setGravity(Gravity.CENTER_VERTICAL);
+        numbersRow.addView(memoryNumbers, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        numbersRow.addView(memoryLeft, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        box.addView(numbersRow, margin(4));
+        LinearLayout track = row();
+        track.setBackground(shape(TRACK, 14));
+        int tp = narrow ? 2 : 3;
+        track.setPadding(dp(tp), dp(tp), dp(tp), dp(tp));
+        for (int i = 0; i < Watchdog.MODES.length; i++) {
+            final String m = Watchdog.MODES[i];
+            // On the bottom screen each mode has about 59 dp: the narrow face, and two lines if a
+            // name needs them (the Spanish name of the no-limit mode was cut to its first word).
+            TextView b = text(Watchdog.modeName(this, m), narrow ? 13 : 13.5f, TEXT_2, narrow ? FACE_CONDENSED : FACE_BOLD);
+            b.setGravity(Gravity.CENTER);
+            // The same shape as the sound options, a size smaller: those are
+            // about twice as wide as tall, and these are narrower, so they are lower.
+            b.setMinHeight(dp(narrow ? 30 : wide ? 36 : 40));
+            b.setMaxLines(2);
+            b.setLineSpacing(0f, 0.95f);
+            b.setPadding(dp(2), dp(2), dp(2), dp(2));
+            b.setFocusable(true);
+            b.setClickable(true);
+            b.setId(View.generateViewId());
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    onModeTap(m);
+                }
+            });
+            modeButtons[i] = b;
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+            if (i > 0) {
+                p.leftMargin = dp(narrow ? 3 : 4);
+            }
+            track.addView(b, p);
+        }
+        box.addView(track, margin(wide ? 10 : narrow ? 12 : 14));
+        modeSentence = text("", narrow ? 12 : 12.5f, DIM, null);
+        modeSentence.setLineSpacing(0f, 1.18f);
+        box.addView(modeSentence, margin(6));
+        noClip(box);
+        return box;
+    }
+
+    /** A mode tapped: only "No limit" asks first, because the console may stall before its close. */
+    private void onModeTap(final String picked) {
+        if (last != null && !last.pserver) {
+            return;
+        }
+        if (SystemClock.uptimeMillis() < Math.max(modeBusyUntil, memoryBusyUntil)) {
+            // The last mode or the Memory switch is still being applied.
+            return;
+        }
+        if (picked.equals(Engine.wdMode(this))) {
+            return;
+        }
+        if (Watchdog.NOLIMIT.equals(picked)) {
+            final AlertDialog dialog = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle(Watchdog.modeName(this, picked))
+                    .setMessage(R.string.wd_nolimit_confirm)
+                    .setPositiveButton(R.string.wd_nolimit_yes, new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface d, int which) {
+                            chooseMode(picked);
+                        }
+                    })
+                    .setNegativeButton(R.string.cancel, null)
+                    .show();
+            // The accept button waits 5 seconds, counting down, so the warning gets read. Cancel
+            // works at once.
+            final TextView yes = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            final String label = getString(R.string.wd_nolimit_yes);
+            if (yes != null) {
+                yes.setEnabled(false);
+                final int[] left = {5};
+                yes.setText(label + " (" + left[0] + ")");
+                h.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!dialog.isShowing()) {
+                            return;
+                        }
+                        left[0]--;
+                        if (left[0] > 0) {
+                            yes.setText(label + " (" + left[0] + ")");
+                            h.postDelayed(this, 1000);
+                        } else {
+                            yes.setText(label);
+                            yes.setEnabled(true);
+                        }
+                    }
+                }, 1000);
+            }
+            return;
+        }
+        chooseMode(picked);
+    }
+
+    private void chooseMode(final String picked) {
+        Engine.chooseWdMode(this, picked);
+        boolean running = last != null && last.memory;
+        if (running) {
+            modeBusyUntil = SystemClock.uptimeMillis() + 4000;
+            lockControls();
+            status(modeSentence, "", getString(R.string.wd_switching, Watchdog.modeName(this, picked)), DIM, DIM);
+            visible(modeSentence, true, View.GONE);
+        }
+        render();
+        inBackground(new Runnable() {
+            @Override
+            public void run() {
+                Engine.applyWdMode(MainActivity.this);
+            }
+        });
+    }
+
+    /**
+     * The bar, its numbers, the modes and the sentence. The memory is read here, without root, and
+     * only while this screen is open. The mode is filled when the watchdog runs with it, outlined
+     * when it is chosen but not running (Memory off).
+     */
+    private void renderMemory(Engine.State e, long now) {
+        if (memoryBar == null) {
+            return;
+        }
+        String chosen = Engine.wdMode(this);
+        boolean applied = e.memory && e.wdAlive;
+        for (int i = 0; i < modeButtons.length; i++) {
+            boolean match = Watchdog.MODES[i].equals(chosen);
+            background(modeButtons[i], match, applied, 10);
+            color(modeButtons[i], match && applied ? BLACK : match ? TEXT : TEXT_2);
+            modeButtons[i].setAlpha(e.pserver ? 1f : 0.5f);
+        }
+        Watchdog.Mem m = Watchdog.readMem();
+        if (m.ok) {
+            long cap = m.capacityKb();
+            long top = cap;
+            // One mark: where the chosen mode starts closing (in the 1-GB mode, prudent, the 1 GB line; the
+            // 512 line under it is in Help). Two lines were one too many.
+            long[] marks = {top - Watchdog.closeLine(chosen)};
+            memoryBar.set(cap, m.usedKb(), marks);
+            putText(memoryNumbers, getString(R.string.wd_bar_numbers, Watchdog.gb(this, m.usedKb()), Watchdog.gb(this, cap)), DIM);
+            String left = "";
+            if (e.memory && e.wdAlive && e.wdMarginKb >= 0) {
+                // What is left before the chosen mode closes something: the notification's number.
+                left = getString(R.string.wd_bar_margin,
+                        Watchdog.size(this, Math.max(0, e.wdMarginKb - Watchdog.closeLine(chosen))));
+            }
+            putText(memoryLeft, left, TEXT);
+            visible(memoryLeft, !left.isEmpty(), View.GONE);
+        }
+        if (now < modeBusyUntil) {
+            return;
+        }
+        // One short line per mode; the one of "No limit" is a
+        // warning, in amber. The line also carries a fault, or the test door's mark.
+        boolean noLimit = Watchdog.NOLIMIT.equals(chosen);
+        String sentence = Watchdog.modeSentence(this, chosen);
+        int tone = noLimit ? AMBER : DIM;
+        if (e.memory && !e.wdAlive && now >= memoryBusyUntil + 15000) {
+            // Memory is on and no watchdog gave a sign of life: the check of every minute starts it
+            // again.
+            sentence = getString(R.string.wd_not_running);
+            tone = AMBER;
+        } else if (applied && !e.wdProtectOk) {
+            sentence = (sentence.isEmpty() ? "" : sentence + " ") + getString(R.string.wd_protect_incomplete);
+            tone = AMBER;
+        }
+        if (e.wdDry) {
+            sentence = (sentence.isEmpty() ? "" : sentence + " ") + getString(R.string.wd_dry_mark);
+        }
+        status(modeSentence, "", sentence, tone, tone);
+        visible(modeSentence, !sentence.isEmpty(), View.GONE);
+    }
+
     /** A tool on the top screen: name and switch on the left, its options on the right. */
     private LinearLayout toolRow(TextView name, SwitchView switchView, TextView status, View controls) {
         LinearLayout f = row();
         f.setGravity(Gravity.CENTER_VERTICAL);
-        f.setMinimumHeight(dp(68));
-        f.setPadding(0, dp(5), 0, dp(8));
         LinearLayout leftSide = column();
         LinearLayout header = row();
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -710,27 +975,32 @@ public class MainActivity extends Activity {
     }
 
     /** The two tools, one under the other, for the bottom screen and for the rotated console. */
+    /** The two tools one under the other, in their cards: for the rotated console. */
     private void addTools(LinearLayout target) {
+        target.addView(underclockCard(), margin(6));
+        target.addView(soundCard(), margin(8));
+    }
+
+    /** Underclock in its card: name, switch and sentence, and the levels as a table. */
+    private LinearLayout underclockCard() {
         LinearLayout ucRow = row();
         ucRow.setGravity(Gravity.CENTER_VERTICAL);
         ucRow.addView(underclockTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         ucRow.addView(underclockSwitch);
-        // The name, the switch and the status sentence form a group: that is what the focus frames.
         LinearLayout ucGroup = column();
         ucGroup.addView(ucRow);
         LinearLayout.LayoutParams pe = margin(0);
         pe.topMargin = -dp(3);
         ucGroup.addView(underclockStatus, pe);
-        // The switch row already has room above it; the status sentence, below, does not.
         frame(ucGroup, ucRow, 8, 2, 7);
-        // With the console rotated the "Tools" caption sits right above: room is left for the
-        // frame.
-        target.addView(ucGroup, margin(mode == COLUMN ? 6 : 0));
-        // Room between the status sentence and the table header: the focus frame fits without
-        // touching it.
-        target.addView(levelTable(), margin(13));
-        target.addView(divider(6));
+        LinearLayout uc = column();
+        uc.addView(ucGroup);
+        uc.addView(levelTable(), margin(mode == TWO_ZONES ? 4 : 8));
+        return card(uc);
+    }
 
+    /** Sound in its card: name, switch and sentence, and the profiles with the extra volume. */
+    private LinearLayout soundCard() {
         LinearLayout soundRow = row();
         soundRow.setGravity(Gravity.CENTER_VERTICAL);
         soundRow.addView(soundTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -741,9 +1011,44 @@ public class MainActivity extends Activity {
         ps.topMargin = -dp(3);
         soundGroup.addView(soundStatus, ps);
         frame(soundGroup, soundRow, 8, 2, 7);
-        // Eight dp under the line and twelve above the profiles: the focus frame touches neither.
-        target.addView(soundGroup, margin(8));
-        target.addView(soundControls(false, 44, 13), margin(12));
+        LinearLayout sound = column();
+        sound.addView(soundGroup);
+        // The bottom screen has to fit without scrolling: compact there.
+        boolean tight = mode == TWO_ZONES;
+        sound.addView(soundControls(false, tight ? 40 : 44, 13), margin(tight ? 6 : 10));
+        return card(sound);
+    }
+
+    /**
+     * A function's card: a rounded, very dark grey region around everything that belongs to it
+     * (common region). The gamepad focus is its edge: the card takes the state of what it holds, so
+     * the ring shows while the D-pad is on anything inside it, with nothing repainted by hand.
+     */
+    private LinearLayout card(View content) {
+        LinearLayout c = column();
+        c.setBackground(new CardBackground(CARD, FOCUS, ACCENT, dp(16), dp(2)));
+        // Padding after the background (a background can override it).
+        if (mode == TWO_ZONES) {
+            c.setPadding(dp(8), dp(5), dp(8), dp(7));
+        } else if (mode == WIDE) {
+            c.setPadding(dp(14), dp(8), dp(14), dp(8));
+        } else {
+            c.setPadding(dp(12), dp(10), dp(12), dp(12));
+        }
+        c.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        statesFromChildren(c);
+        return c;
+    }
+
+    /** Every group inside a card passes its children's states up, so the card knows about the focus. */
+    private static void statesFromChildren(View v) {
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            g.setAddStatesFromChildren(true);
+            for (int i = 0; i < g.getChildCount(); i++) {
+                statesFromChildren(g.getChildAt(i));
+            }
+        }
     }
 
     /** Underclock levels on a single track: one tap picks one. The pencil opens the manual level. */
@@ -813,7 +1118,7 @@ public class MainActivity extends Activity {
             LinearLayout button = row();
             button.setGravity(Gravity.CENTER_VERTICAL);
             button.setPadding(dp(12), 0, 0, 0);
-            button.setMinimumHeight(dp(38));
+            button.setMinimumHeight(dp(mode == TWO_ZONES ? 34 : 36));
             button.setFocusable(true);
             button.setClickable(true);
             levelNames[i] = text(Engine.levelName(this, level), 13.5f, TEXT_2, FACE_BOLD);
@@ -975,9 +1280,15 @@ public class MainActivity extends Activity {
         } else if (which.equals(Engine.UNDERCLOCK)) {
             holdMs = 4000;
         } else if (which.equals(Engine.SOUND)) {
-            holdMs = 1500;
+            holdMs = SOUND_HOLD_MS;
         }
         setBusy(which, SystemClock.uptimeMillis() + holdMs);
+        if (which.equals(Engine.UNDERCLOCK)) {
+            // The levels follow the switch at once. Before, they waited for the console's answer,
+            // and a level picked in those seconds was saved but not applied.
+            underclockOn = turnOn;
+            renderLevels();
+        }
         status(statusOf(which), getString(turnOn ? R.string.state_turning_on : R.string.state_turning_off), "", DIM, DIM);
         inBackground(new Runnable() {
             @Override
@@ -1023,13 +1334,36 @@ public class MainActivity extends Activity {
         } else {
             underclockBusyUntil = until;
         }
+        lockControls();
+    }
+
+    /**
+     * While a change is still being applied, its card ignores taps: the switch and its options (a
+     * wait before touching again, so nothing bad happens). Memory and its modes
+     * share one lock, because both start or stop the watchdog.
+     */
+    private void lockControls() {
+        if (memorySwitch == null) {
+            return;
+        }
+        memorySwitch.lockUntil(Math.max(memoryBusyUntil, modeBusyUntil));
+        retentionSwitch.lockUntil(retentionBusyUntil);
+        underclockSwitch.lockUntil(underclockBusyUntil);
+        soundSwitch.lockUntil(Math.max(soundBusyUntil, soundOptionsUntil));
+    }
+
+    /** True while the sound card is applying a change. */
+    private boolean soundLocked() {
+        return SystemClock.uptimeMillis() < Math.max(soundBusyUntil, soundOptionsUntil);
     }
 
     /** Picks the sound profile. If sound is on, applies it right away. */
     private void onSoundTap(final String level) {
-        if (level.equals(Sound.level(this))) {
+        if (level.equals(Sound.level(this)) || soundLocked()) {
             return;
         }
+        soundOptionsUntil = SystemClock.uptimeMillis() + SOUND_HOLD_MS;
+        lockControls();
         inBackground(new Runnable() {
             @Override
             public void run() {
@@ -1046,9 +1380,11 @@ public class MainActivity extends Activity {
 
     /** Adds or removes the extra volume. If sound is on, applies it right away. */
     private void onBoostTap(final int db) {
-        if (db == Sound.boost(this)) {
+        if (db == Sound.boost(this) || soundLocked()) {
             return;
         }
+        soundOptionsUntil = SystemClock.uptimeMillis() + SOUND_HOLD_MS;
+        lockControls();
         inBackground(new Runnable() {
             @Override
             public void run() {
@@ -1089,6 +1425,10 @@ public class MainActivity extends Activity {
     /** Picks that level. If the underclock is on, applies it right away. */
     private void onLevelTap(String picked) {
         if (last != null && !last.pserver) {
+            return;
+        }
+        if (SystemClock.uptimeMillis() < underclockBusyUntil) {
+            // The switch or the last level is still being applied.
             return;
         }
         if (Engine.MANUAL.equals(picked) && Engine.manualCaps(this) == null) {
@@ -1146,6 +1486,7 @@ public class MainActivity extends Activity {
         Engine.setLevel(this, picked);
         if (active) {
             underclockBusyUntil = SystemClock.uptimeMillis() + 4000;
+            lockControls();
             status(underclockStatus, getString(R.string.underclock_switching, Engine.levelName(this, picked)), "", DIM, DIM);
             renderLevels();
         } else {
@@ -1172,6 +1513,8 @@ public class MainActivity extends Activity {
         last = e;
         long now = SystemClock.uptimeMillis();
         boolean brief = mode == WIDE;
+        // A screen built again (back from Help) has new switches: they get the locks too.
+        lockControls();
         rendering = true;
         String on = getString(R.string.state_on);
         String off = getString(R.string.state_off);
@@ -1185,7 +1528,9 @@ public class MainActivity extends Activity {
             if (!e.hasData) {
                 status(memoryStatus, checking, "", DIM, DIM);
             } else if (e.memory) {
-                status(memoryStatus, on, getString(R.string.memory_on), TEXT, DIM);
+                // On the top screen the sentence stays (there is room); on the others the word
+                // alone, and the line under the modes says what the watchdog will do.
+                status(memoryStatus, on, mode == WIDE ? getString(R.string.memory_on) : "", TEXT, DIM);
             } else if (!e.unsupportedMemory.isEmpty()) {
                 status(memoryStatus, unsupported, Engine.reason(this, e.unsupportedMemory) + ".", AMBER, AMBER);
             } else if (Engine.remembered(this, Engine.MEMORY) && !e.memoryError.isEmpty()) {
@@ -1284,6 +1629,7 @@ public class MainActivity extends Activity {
             }
         }
 
+        renderMemory(e, now);
         renderLevels();
         renderSound();
         rendering = false;
@@ -1338,6 +1684,7 @@ public class MainActivity extends Activity {
     private void backToMain() {
         inEditor = false;
         inHelp = false;
+        inReport = false;
         showMain(Compat.check());
         refresh();
     }
@@ -1469,6 +1816,7 @@ public class MainActivity extends Activity {
         inMain = false;
         inEditor = false;
         inHelp = true;
+        inReport = false;
         levelsReady = false;
         h.removeCallbacks(cycle);
         Compat c = Compat.check();
@@ -1508,59 +1856,79 @@ public class MainActivity extends Activity {
         String notes = getString(R.string.help_notes);
         String whenOff = getString(R.string.help_when_off);
 
-        // The Spanish help text is the app owner's own copy (src/lang/es.xml); the English one is
-        // its translation. Neither says "factory settings": the app never uses that expression
-        // because it reads like a wipe.
-        section(column, getString(R.string.fn_memory),
-                what, getString(R.string.help_memory_what),
+        // The English help text is a translation of the Spanish one. Neither says "factory
+        // settings": the app never uses that expression because it reads like a wipe. Only "what it
+        // does" is in sight, one sentence per function; the rest opens with a tap.
+        // The last close is not shown here: the notice after a close says it, and the report keeps
+        // the earlier ones.
+        // The modes as on the main screen: each name with its own line, one per line, with fewer
+        // details (no seconds and no 60 MB).
+        StringBuilder modes = new StringBuilder();
+        for (String m : Watchdog.MODES) {
+            String line = Watchdog.modeSentence(this, m);
+            line = line.isEmpty() ? line : line.substring(0, 1).toLowerCase(Locale.getDefault()) + line.substring(1);
+            modes.append(modes.length() > 0 ? "\n" : "").append(Watchdog.modeName(this, m)).append(": ").append(line);
+        }
+        // The order: how it works, if memory runs out, modes, Swap 4G, notes, when off.
+        // There is no separate recommendation for Swap 4G: its line says what it gives and what it
+        // costs.
+        fold(column, getString(R.string.fn_memory), getString(R.string.help_memory_what),
                 how, getString(R.string.help_memory_how),
+                getString(R.string.help_watchdog_label), getString(R.string.help_watchdog_how),
+                getString(R.string.help_watchdog_modes_label), modes.toString(),
+                // "Swap 4G" is the name used by AYN's settings app, which is in English.
+                getString(R.string.help_swap_label), getString(R.string.help_swap_wear),
                 notes, getString(R.string.help_memory_notes),
-                // "Virtual RAM Swap" and "Swap 4G" are the names used by AYN's settings app, which
-                // is in English.
-                getString(R.string.help_recommendation), getString(R.string.help_memory_swap),
                 whenOff, getString(R.string.help_memory_off));
 
-        section(column, getString(R.string.fn_retention),
-                what, getString(R.string.help_retention_what),
+        fold(column, getString(R.string.fn_retention), getString(R.string.help_retention_what),
                 how, getString(R.string.help_retention_how),
                 notes, getString(R.string.help_retention_notes),
                 whenOff, getString(R.string.help_retention_off));
 
-        section(column, getString(R.string.fn_underclock),
-                what, getString(R.string.help_underclock_what),
+        fold(column, getString(R.string.fn_underclock), getString(R.string.help_underclock_what),
                 how, getString(R.string.help_underclock_how),
                 getString(R.string.help_levels), getString(R.string.help_underclock_levels, deep, moderate, relaxed, manual),
                 notes, getString(R.string.help_underclock_notes),
                 whenOff, getString(R.string.help_underclock_off));
 
-        section(column, getString(R.string.fn_sound),
-                what, getString(R.string.help_sound_what),
+        fold(column, getString(R.string.fn_sound), getString(R.string.help_sound_what),
                 how, getString(R.string.help_sound_how),
                 getString(R.string.help_profiles), getString(R.string.help_sound_profiles, intense, soft, extra),
                 notes, getString(R.string.help_sound_notes),
                 whenOff, getString(R.string.help_sound_off));
 
-        // The fan is not a module of the app: it is an AYN setting recommended here. The values are
-        // not written out: the chart shows them.
-        section(column, getString(R.string.help_fan),
-                getString(R.string.help_fan_curve_label), getString(R.string.help_fan_curve));
-        column.addView(new FanCurveView(this), margin(10));
-        entry(column, getString(R.string.help_fan_apply_label), getString(R.string.help_fan_apply));
-        entry(column, notes, getString(R.string.help_fan_notes));
-
-        section(column, getString(R.string.help_safety),
+        fold(column, getString(R.string.help_safety), "",
                 getString(R.string.help_permissions_label), getString(R.string.help_permissions),
-                // Which Thor models work is not told here: the owner wants it in the README, not in
-                // the app.
+                // Which Thor models work is told in the README, not in the app.
                 getString(R.string.help_firmware_label), getString(R.string.help_firmware, c.firmware),
                 getString(R.string.help_reboot_label), getString(R.string.help_reboot),
                 getString(R.string.help_uninstall_label), getString(R.string.help_uninstall),
                 getString(R.string.help_network_label), getString(R.string.help_network));
 
-        section(column, getString(R.string.help_system),
+        fold(column, getString(R.string.help_system), "",
                 getString(R.string.help_device_label), Build.MODEL + " · Android " + Build.VERSION.RELEASE + " · FW " + c.firmware,
                 getString(R.string.help_pserver_label), getString(c.pserver ? R.string.help_pserver_ok : R.string.help_pserver_bad),
                 getString(R.string.help_app_label), "v" + version);
+
+        // The report for owners of other Thor consoles: seen whole before it is shared.
+        column.addView(divider(12));
+        LinearLayout reportRow = row();
+        reportRow.setGravity(Gravity.CENTER_VERTICAL);
+        reportRow.addView(paragraph(getString(R.string.report_row), BRAND),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView reportButton = outlineButton(getString(R.string.report_open), 13, 32, 16);
+        reportButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openReport();
+            }
+        });
+        LinearLayout.LayoutParams prb = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        prb.leftMargin = dp(12);
+        reportRow.addView(reportButton, prb);
+        column.addView(reportRow, margin(10));
 
         // The language can be changed here at any time. The label is the same in both languages, so
         // it can be found from either.
@@ -1606,13 +1974,161 @@ public class MainActivity extends Activity {
         return wrap(column, 680);
     }
 
-    /** A help section: a title and pairs of "entry in bold" + explanation. */
-    private void section(LinearLayout target, String title, String... entries) {
-        target.addView(divider(14));
-        target.addView(text(title, 16, TEXT, FACE_BOLD), margin(12));
-        for (int i = 0; i + 1 < entries.length; i += 2) {
-            entry(target, entries[i], entries[i + 1]);
+    /**
+     * A help section that opens with a tap: its title, the one sentence of what it does (may be
+     * empty), and pairs of "entry in bold" + explanation that show only when it is open. A null
+     * entry is left out. Works the same with touch and with the D-pad.
+     */
+    private void fold(LinearLayout target, String title, String summary, String... entries) {
+        target.addView(divider(12));
+        final LinearLayout head = column();
+        head.setFocusable(true);
+        head.setClickable(true);
+        LinearLayout top = row();
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(text(title, 16, TEXT, FACE_BOLD), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        final TextView sign = text("+", 18, DIM, FACE_BOLD);
+        top.addView(sign);
+        head.addView(top);
+        if (!summary.isEmpty()) {
+            head.addView(paragraph(summary, BRAND), margin(4));
         }
+        background(head, false, false, 12);
+        // Padding after the background: a background can override padding set before it.
+        head.setPadding(dp(8), dp(8), dp(8), dp(8));
+        final LinearLayout details = column();
+        details.setPadding(dp(8), 0, dp(8), dp(4));
+        details.setVisibility(View.GONE);
+        for (int i = 0; i + 1 < entries.length; i += 2) {
+            if (entries[i] != null) {
+                entry(details, entries[i], entries[i + 1]);
+            }
+        }
+        head.setContentDescription(title);
+        head.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                boolean open = details.getVisibility() != View.VISIBLE;
+                details.setVisibility(open ? View.VISIBLE : View.GONE);
+                sign.setText(open ? "\u2212" : "+");
+            }
+        });
+        target.addView(head, margin(6));
+        target.addView(details);
+    }
+
+    // ------------------------------------------------------------ 6. report
+
+    private void openReport() {
+        setContentView(reportScreen());
+    }
+
+    /**
+     * The report for owners of other Thor consoles (Pro, Max, a Base with UFS 3.1): shown whole,
+     * then shared through Android's share menu. The app has no internet permission: the person sends it, wherever
+     * they want.
+     */
+    private View reportScreen() {
+        inMain = false;
+        inEditor = false;
+        inHelp = true;
+        inReport = true;
+        levelsReady = false;
+        h.removeCallbacks(cycle);
+        String version = "";
+        try {
+            version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception ex) {
+            // It stays without a number.
+        }
+        Engine.State st = Engine.readState(this);
+        // Made once: the screen shows these three parts and "Compartir" sends the same three.
+        final String closesPart = Watchdog.reportCloses(this);
+        final String summaryPart = Watchdog.reportSummary(this, st);
+        final String logPart = Watchdog.reportLog(this, st, version);
+        final String report = Watchdog.reportText(this, closesPart, summaryPart, logPart);
+
+        // Fixed on top, so "Compartir" is always in sight: the title, Share and Back.
+        LinearLayout screen = column();
+        screen.setBackgroundColor(BLACK);
+        LinearLayout header = row();
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(16), dp(10), dp(16), dp(6));
+        header.addView(text(getString(R.string.report_title), 20, TEXT, FACE_BOLD),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView share = filledButton(getString(R.string.report_share));
+        share.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("text/plain");
+                send.putExtra(Intent.EXTRA_SUBJECT, "Thor Guard report");
+                send.putExtra(Intent.EXTRA_TEXT, report);
+                try {
+                    startActivity(Intent.createChooser(send, getString(R.string.report_share)));
+                } catch (Exception ex) {
+                    // No app can receive it: the text stays on screen to be copied.
+                }
+            }
+        });
+        header.addView(share);
+        TextView back = outlineButton(getString(R.string.back), 13, 32, 16);
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openHelp();
+            }
+        });
+        LinearLayout.LayoutParams pb = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        pb.leftMargin = dp(10);
+        header.addView(back, pb);
+        screen.addView(header);
+
+        // What is shared, in the same order: the last closes first, then the console, then the log.
+        LinearLayout column = column();
+        column.addView(paragraph(getString(R.string.report_intro), DIM));
+        // Where to send it: one sentence, still to be written (empty means it is not shown).
+        String where = getString(R.string.report_where);
+        if (!where.trim().isEmpty()) {
+            column.addView(paragraph(where, TEXT_2), margin(6));
+        }
+        column.addView(text(getString(R.string.report_closes_title), 16, TEXT, FACE_BOLD), margin(14));
+        TextView closes = paragraph(closesPart, TEXT_2);
+        closes.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        column.addView(closes, margin(6));
+        column.addView(text(getString(R.string.report_summary_title), 16, TEXT, FACE_BOLD), margin(14));
+        column.addView(paragraph(summaryPart, TEXT_2), margin(6));
+        // The technical log, folded: it is for whoever adjusts the app.
+        column.addView(divider(14));
+        final LinearLayout logHead = row();
+        logHead.setGravity(Gravity.CENTER_VERTICAL);
+        logHead.setFocusable(true);
+        logHead.setClickable(true);
+        logHead.addView(text(getString(R.string.report_log_title), 16, TEXT, FACE_BOLD),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        final TextView sign = text("+", 18, DIM, FACE_BOLD);
+        logHead.addView(sign);
+        background(logHead, false, false, 12);
+        logHead.setPadding(dp(8), dp(8), dp(8), dp(8));
+        final TextView log = text(logPart, 11, TEXT_2, Typeface.MONOSPACE);
+        log.setTextIsSelectable(true);
+        log.setLineSpacing(0f, 1.1f);
+        log.setVisibility(View.GONE);
+        logHead.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                boolean open = log.getVisibility() != View.VISIBLE;
+                log.setVisibility(open ? View.VISIBLE : View.GONE);
+                sign.setText(open ? "\u2212" : "+");
+            }
+        });
+        column.addView(logHead, margin(6));
+        column.addView(log, margin(4));
+        View body = wrap(column, 760);
+        screen.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        focusLater(back);
+        return screen;
     }
 
     /** A help entry: a few words in bold and, after them, their explanation. */
@@ -1755,9 +2271,10 @@ public class MainActivity extends Activity {
      * the text: whatever contains it has to go through noClip().
      */
     private void frame(LinearLayout group, LinearLayout switchRow, float outXDp, float topDp, float bottomDp) {
+        // The focus ring is drawn by the function's card (card()); the group only passes the
+        // switch's state up to it.
         switchRow.setAddStatesFromChildren(true);
         group.setAddStatesFromChildren(true);
-        group.setBackground(new FocusFrame(dp(outXDp), dp(topDp), dp(bottomDp), dp(14), dp(2)));
     }
 
     /**
@@ -1784,6 +2301,21 @@ public class MainActivity extends Activity {
     /** The app's name with its logo in front: the bare silhouette on black, no background. */
     private TextView appName(float sp) {
         TextView t = text(getString(R.string.app_name), sp, BRAND, FACE_BOLD);
+        String name = getString(R.string.app_name);
+        String version = null;
+        try {
+            version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException ex) {
+            // the name alone
+        }
+        if (version != null && !version.isEmpty()) {
+            // The version beside the name, small and dim.
+            SpannableString s = new SpannableString(name + "  " + version);
+            int a = name.length() + 2;
+            s.setSpan(new RelativeSizeSpan(0.6f), a, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            s.setSpan(new ForegroundColorSpan(DIM_2), a, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            t.setText(s);
+        }
         t.setGravity(Gravity.CENTER_VERTICAL);
         Drawable logo = getDrawable(R.drawable.ic_brand).mutate();
         logo.setTint(TEXT);
@@ -1817,10 +2349,12 @@ public class MainActivity extends Activity {
         b.setMinHeight(dp(heightDp + 8));
         b.setFocusable(true);
         b.setClickable(true);
+        // A lighter grey edge, so the button shows on black (the same for every button of this
+        // kind).
         GradientDrawable normal = shape(0, radiusDp);
-        normal.setStroke(dp(1), BORDER);
+        normal.setStroke(dp(1.5f), OUTLINE);
         GradientDrawable pressed = shape(PRESSED, radiusDp);
-        pressed.setStroke(dp(1), BORDER);
+        pressed.setStroke(dp(1.5f), OUTLINE);
         StateListDrawable background = new StateListDrawable();
         background.addState(new int[] {android.R.attr.state_pressed}, pressed);
         background.addState(new int[] {android.R.attr.state_focused}, focusHollow(radiusDp));
@@ -1973,6 +2507,84 @@ public class MainActivity extends Activity {
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(thickness);
             paint.setColor(ACCENT);
+            canvas.drawRoundRect(box, radius, radius, paint);
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            // Always the same.
+        }
+
+        @Override
+        public void setColorFilter(ColorFilter filter) {
+            // No filter.
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
+    }
+
+    /**
+     * A function's card: a rounded fill and, while the gamepad focus is inside it, the accent veil and
+     * ring on its edge. It redraws only when that state changes.
+     */
+    private static final class CardBackground extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF box = new RectF();
+        private final int fill;
+        private final int veil;
+        private final int ring;
+        private final float radius;
+        private final float thickness;
+        private boolean focused;
+
+        CardBackground(int fillColor, int veilColor, int ringColor, float radiusPx, float thicknessPx) {
+            fill = fillColor;
+            veil = veilColor;
+            ring = ringColor;
+            radius = radiusPx;
+            thickness = thicknessPx;
+        }
+
+        @Override
+        public boolean isStateful() {
+            return true;
+        }
+
+        @Override
+        protected boolean onStateChange(int[] states) {
+            boolean now = false;
+            for (int e : states) {
+                if (e == android.R.attr.state_focused) {
+                    now = true;
+                }
+            }
+            if (now == focused) {
+                return false;
+            }
+            focused = now;
+            return true;
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            Rect b = getBounds();
+            box.set(b);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(fill);
+            canvas.drawRoundRect(box, radius, radius, paint);
+            if (!focused) {
+                return;
+            }
+            paint.setColor(veil);
+            canvas.drawRoundRect(box, radius, radius, paint);
+            float m = thickness / 2f;
+            box.set(b.left + m, b.top + m, b.right - m, b.bottom - m);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(thickness);
+            paint.setColor(ring);
             canvas.drawRoundRect(box, radius, radius, paint);
         }
 

@@ -16,7 +16,7 @@ UC_LOG="$DIR/uc.log"
 UC_FLOORS="902400 1651200 1843200"
 
 # Thor Guard's levels, in kHz and in the order of UC_GROUPS.
-#   deep      the one that measured best on this console (Left 4 Dead at 60 FPS, 7 December 2026):
+#   deep      the one that measured best on this console (Left 4 Dead at 60 FPS):
 #             small cores at the speed the system leaves them at when idle (1459200), medium ones
 #             at 1785600 and the prime one at AYN's minimum (1843200). With the medium cores at
 #             1920000 the CPU ran about 3 degrees hotter at the same FPS; with 1651200 nothing

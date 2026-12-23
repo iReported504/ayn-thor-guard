@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.os.SystemClock;
 import android.widget.CompoundButton;
 
 /**
@@ -34,6 +35,8 @@ final class SwitchView extends CompoundButton {
     private float position;
     private ValueAnimator animator;
     private boolean noAnimation;
+    /** Until this moment (uptime) a tap does nothing: the last change is still being applied. */
+    private long lockedUntil;
 
     /**
      * @param color    track colour when the switch is on
@@ -61,6 +64,22 @@ final class SwitchView extends CompoundButton {
         setDefaultFocusHighlightEnabled(false);
         position = isChecked() ? 1f : 0f;
         ready = true;
+    }
+
+    /**
+     * Ignores taps until that moment (uptime), so a second tap cannot start a change while the
+     * previous one is still being applied. The switch does not move.
+     */
+    void lockUntil(long uptimeMs) {
+        lockedUntil = uptimeMs;
+    }
+
+    @Override
+    public boolean performClick() {
+        if (SystemClock.uptimeMillis() < lockedUntil) {
+            return true;
+        }
+        return super.performClick();
     }
 
     /** Sets the position without animating. This is what the screen uses when it refreshes every two seconds. */

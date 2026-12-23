@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Spanish texts. The app shows them when the user picks Spanish, or before a language is picked
-     if the console is in Spanish. The help texts are the own copy of the app owner: do not rewrite them.
-     The app never says "de fabrica" (factory settings): it reads like a wipe. -->
+     if the console is in Spanish. -->
 <resources>
 
     <!-- Names of the four functions -->
@@ -38,7 +37,7 @@
     <string name="help">Ayuda</string>
     <string name="tools">Herramientas</string>
     <string name="pserver_warning">El servicio de AYN (PServer) no responde. No se puede cambiar Memoria, Retención ni Underclock. Reinicia la consola.</string>
-    <string name="footer">Solo FW %s · Desinstalar esta app antes de cualquier futura actualización del sistema.</string>
+    <string name="footer">FW %s · Desinstalar esta app antes de cualquier futura actualización del sistema.</string>
 
     <!-- Status sentences: a word in bold, then the detail -->
     <string name="state_on">Activado.</string>
@@ -125,9 +124,8 @@
     <string name="block_other_chip">Esta consola lleva otro procesador. Thor Guard está hecha para la Thor Base, Pro y Max. En la Thor Lite no funciona: su procesador y su firmware son otros, y lo que la app cambia en el sistema no se ha probado ahí.</string>
     <string name="block_risk">Thor Guard cambia funciones del sistema con permisos de administrador. Con una versión de Android o de firmware distinta de la probada podría dañarlo, así que aquí no se puede usar.</string>
     <string name="block_nothing_changed">No se cambió nada en la consola.</string>
-    <string name="block_reverted">No pasó nada: Thor Guard desactivó lo que estaba activado y quitó sus propios cambios. Tus juegos y tus datos están intactos.</string>
+    <string name="block_reverted">No pasó nada: si algo estaba activado, Thor Guard lo desactivó y quitó sus propios cambios. Tus juegos y tus datos están intactos.</string>
     <string name="block_no_lite">Por ahora no hay una versión de Thor Guard para la Thor Lite.</string>
-    <string name="block_update_hint">Si vas a actualizar la consola, desinstala antes Thor Guard y espera una versión nueva de la app.</string>
     <string name="exit">Salir</string>
 
     <!-- Ongoing notification, safety notice and Quick Settings tile -->
@@ -154,7 +152,7 @@
 
     <!-- Help screen -->
     <string name="back">Volver</string>
-    <string name="help_intro">Qué hace cada módulo y qué cambia en el sistema.</string>
+    <string name="help_intro">Toca una función para ver más.</string>
     <string name="help_what">Qué hace.</string>
     <string name="help_how">Cómo funciona.</string>
     <string name="help_notes">Notas.</string>
@@ -162,24 +160,24 @@
     <string name="help_when_off">Al desactivar.</string>
     <string name="help_levels">Niveles.</string>
     <string name="help_profiles">Perfiles.</string>
-    <string name="help_memory_what">Evita que el gestor de memoria de Android cierre las apps que tienes en pantalla cuando se llena la RAM.</string>
-    <string name="help_memory_how">Android le da a cada app una prioridad: alta si está en pantalla, baja si está en segundo plano. Thor Guard ajusta ese gestor (lmkd) para que solo pueda cerrar las de prioridad baja.</string>
-    <string name="help_memory_notes">Al activarlo o desactivarlo se pueden cerrar las apps que tengas en segundo plano en ese momento, así que actívalo antes de abrir el juego.</string>
+    <string name="help_memory_what">Evita que Android cierre lo que tienes en pantalla cuando se llena la RAM.</string>
+    <string name="help_memory_how">Cuando falta memoria, Android cierra apps. Con Memoria activada solo puede cerrar las de segundo plano; las que ves en pantalla se quedan.</string>
+    <string name="help_memory_notes">Activa Memoria antes de abrir el juego. Al activarla o desactivarla se pueden cerrar apps de segundo plano.</string>
     <string name="help_memory_swap">Se recomienda encarecidamente activar «Swap 4G» en los ajustes de AYN (Virtual RAM Swap). Con Memoria activada, Android ya no libera RAM cerrando lo que tienes en pantalla, y el swap le da más margen cuando la RAM se llena.</string>
-    <string name="help_memory_off">El gestor de memoria vuelve a su configuración original.</string>
-    <string name="help_retention_what">Evita que el botón de limpieza de AYN cierre las apps que tienes abiertas en las dos pantallas.</string>
-    <string name="help_retention_how">Agrega las apps que tienes en pantalla a la lista de excepciones de AYN (las apps que ese botón no cierra). La lista se actualiza al instante cada vez que cambias de app y, como respaldo, se revisa cada minuto.</string>
+    <string name="help_memory_off">Android vuelve a manejar la memoria como antes.</string>
+    <string name="help_retention_what">Evita que el botón de limpieza de AYN cierre lo que tienes en pantalla.</string>
+    <string name="help_retention_how">Añade las apps que tienes en pantalla a la lista de AYN de apps que ese botón no cierra. La lista se actualiza sola cuando cambias de app.</string>
     <string name="help_retention_notes">Las apps que ya tenías en esa lista no se tocan.</string>
-    <string name="help_retention_off">Se detiene y deja la lista como estaba.</string>
-    <string name="help_underclock_what">Limita la frecuencia máxima del CPU para que la consola se caliente menos y gaste menos batería.</string>
-    <string name="help_underclock_how">Pone un límite a cada grupo de núcleos del CPU (eficiencia, rendimiento y principal) y lo bloquea para que AYN no lo cambie. Solo toca la frecuencia máxima: la GPU y los demás ajustes del CPU quedan igual.</string>
-    <string name="help_underclock_levels">%1$s: el que más baja la temperatura. %2$s y %3$s: más rendimiento para juegos pesados, a cambio de más calor. %4$s: tú eliges el límite de cada grupo, sin bajar del mínimo que permite AYN.</string>
-    <string name="help_underclock_notes">No borra ni reemplaza los límites de CPU que otras apps hayan puesto antes.</string>
-    <string name="help_underclock_off">Quita el bloqueo y vuelve a los límites originales.</string>
+    <string name="help_retention_off">La lista queda como estaba.</string>
+    <string name="help_underclock_what">Baja la velocidad máxima del procesador para que la consola se caliente menos y gaste menos batería.</string>
+    <string name="help_underclock_how">Pone un tope a la velocidad del procesador y lo bloquea para que AYN no lo cambie.</string>
+    <string name="help_underclock_levels">%3$s: el que menos baja la velocidad; la consola se calienta algo menos.\n%2$s: la baja un poco más; un punto medio entre rendimiento y temperatura.\n%1$s: el que más la baja: la consola se calienta menos y gasta menos batería, pero los juegos que exigen mucho al procesador pueden ir más lentos.\n%4$s: tú eliges el tope de cada grupo de núcleos.</string>
+    <string name="help_underclock_notes">Si otra app ya limita el procesador, Thor Guard le deja el control.</string>
+    <string name="help_underclock_off">Quita el tope y el procesador vuelve a su velocidad normal.</string>
     <string name="help_sound_what">Ecualiza los altavoces de la consola y sube su volumen.</string>
-    <string name="help_sound_how">Usa las herramientas de audio que ya trae Android: un ecualizador y un limitador que evita que el sonido se distorsione al subir el volumen. No necesita permisos especiales ni cambia archivos del sistema.</string>
-    <string name="help_sound_profiles">%1$s: cambia más el sonido y sube más el volumen. %2$s: un ajuste más ligero. La opción +%3$d dB da un poco más de volumen y funciona con cualquiera de los dos.</string>
-    <string name="help_sound_notes">Se pausa automáticamente al conectar auriculares (jack, Bluetooth o USB) o al usar la salida HDMI. Si hay otro ecualizador activo, le deja el control para no chocar con él.</string>
+    <string name="help_sound_how">Usa el ecualizador de Android, con un limitador para que el sonido no se distorsione al subir el volumen.</string>
+    <string name="help_sound_profiles">%1$s: compensa lo que les falta a los altavoces de la consola: más cuerpo, más brillo y más volumen. Es el que más se nota.\n%2$s: la misma corrección, con algo más de la mitad de intensidad; el sonido cambia menos.\n+%3$d dB: los altavoces suenan más fuerte, con cualquiera de los dos perfiles.</string>
+    <string name="help_sound_notes">Se pausa solo con auriculares, Bluetooth, USB o HDMI. Si usas otro ecualizador, le deja el control.</string>
     <string name="help_sound_off">El sonido vuelve a la normalidad al instante.</string>
     <string name="help_fan">Ventilador</string>
     <string name="help_fan_curve_label">Curva recomendada.</string>
@@ -191,19 +189,68 @@
     <string name="fan_curve_point">%1$d grados, %2$d por ciento</string>
     <string name="help_safety">Seguridad</string>
     <string name="help_permissions_label">Permisos.</string>
-    <string name="help_permissions">Memoria, Retención y Underclock necesitan permisos de sistema y los obtienen a través de PServer, un servicio que ya trae la AYN. Sonido no los necesita. Antes de cambiar algo, Thor Guard revisa que el sistema sea el mismo con el que se probó.</string>
+    <string name="help_permissions">Memoria, Retención y Underclock hacen sus cambios con PServer, un servicio que ya trae la consola. Sonido no lo necesita.</string>
     <string name="help_firmware_label">Firmware.</string>
-    <string name="help_firmware">Solo funciona con el firmware %s. Desinstala Thor Guard antes de actualizar el sistema.</string>
+    <string name="help_firmware">Solo funciona con el firmware %s, y lo comprueba antes de cambiar nada. Desinstala Thor Guard antes de actualizar el sistema.</string>
     <string name="help_reboot_label">Reinicio.</string>
-    <string name="help_reboot">Al apagar la consola se deshacen los cambios. Al encenderla, Thor Guard revisa el sistema y vuelve a aplicar tu configuración.</string>
+    <string name="help_reboot">Al apagar la consola se deshacen los cambios. Al encenderla, Thor Guard los vuelve a aplicar.</string>
     <string name="help_uninstall_label">Desinstalación.</string>
-    <string name="help_uninstall">Si desinstalas la app con módulos activos, un proceso de respaldo deja el sistema como estaba.</string>
+    <string name="help_uninstall">Si desinstalas la app con algo activado, el sistema queda como estaba.</string>
     <string name="help_network_label">Red.</string>
-    <string name="help_network" formatted="false">No tiene permiso de internet: funciona 100 % sin conexión.</string>
+    <string name="help_network">No tiene permiso de internet.</string>
     <string name="help_system">Sistema</string>
     <string name="help_device_label">Dispositivo.</string>
     <string name="help_pserver_label">PServer (AYN).</string>
     <string name="help_pserver_ok">Disponible</string>
     <string name="help_pserver_bad">No responde</string>
     <string name="help_app_label">Thor Guard.</string>
+
+    <!-- The freeze watchdog. The modes are words on screen, like the underclock levels; their numbers are only in Help -->
+    <string name="wd_mode_prudent">Normal</string>
+    <string name="wd_mode_line512">Extra</string>
+    <string name="wd_mode_nolimit">Sin límite</string>
+    <string name="wd_mode_prudent_detail">Cierra al quedar 1 GB libre.</string>
+    <string name="wd_mode_line512_detail">Cierra al quedar 512 MB libres.</string>
+    <string name="wd_mode_nolimit_detail">Si toda la RAM se llena, la consola se congelará.</string>
+    <string name="wd_nolimit_confirm">Thor Guard no cerrará lo que está en pantalla hasta el último momento. Si la RAM llega al máximo, la consola se congelará.</string>
+    <string name="wd_nolimit_yes">Usar Sin límite</string>
+    <string name="wd_bar_numbers">%1$s / %2$s GB</string>
+    <string name="wd_bar_margin">%s restantes</string>
+    <string name="wd_bar_description">Memoria usada, con la marca donde Thor Guard cierra apps</string>
+    <string name="wd_switching">Cambiando a %s…</string>
+    <string name="wd_not_running">El vigilante no responde. Se vuelve a poner en marcha solo en menos de un minuto.</string>
+    <string name="wd_protect_incomplete">No pudo leer la lista de apps protegidas: no cierra nada en segundo plano.</string>
+    <string name="wd_dry_mark">(prueba: solo anota)</string>
+    <string name="wd_memory_nolimit">Memoria (sin límite)</string>
+    <string name="notice_left">%s restantes</string>
+    <string name="notice_low">Margen bajo · Protección activa</string>
+    <string name="notice_low_nolimit">Margen bajo</string>
+    <string name="wd_channel_name">Cierres de Thor Guard</string>
+    <string name="wd_channel_description">Avisa cuando Thor Guard cerró una app para que la consola no se congelara.</string>
+    <string name="wd_notice_title">Thor Guard cerró %s</string>
+    <string name="wd_notice_left">Quedaban %s</string>
+    <string name="wd_notice_patient">%d s con menos de 1 GB</string>
+    <string name="wd_notice_nolimit_title">Se acabó la memoria</string>
+    <string name="wd_notice_nolimit_text">Thor Guard cerró %1$s con %2$s libres</string>
+    <string name="wd_no_closes">Todavía ninguno.</string>
+    <string name="help_watchdog_label">Si la memoria se acaba.</string>
+    <string name="help_watchdog_how">Thor Guard cierra apps para que la consola no se congele. Primero la de la pantalla de abajo y lo que se acaba de abrir en segundo plano; la de arriba, como última instancia y solo si hace falta. Después te avisa de lo que cerró.</string>
+    <string name="help_watchdog_modes_label">Modos.</string>
+    <string name="help_swap_label">Swap 4G.</string>
+    <string name="help_swap_wear">Swap 4G es una opción de los ajustes de AYN («Virtual RAM Swap») que añade 4 GB de memoria usando el almacenamiento. Da más margen a los juegos pesados. Como toda memoria de ese tipo, se desgasta un poco cada vez que se escribe en ella. Thor Guard no la crea ni la controla. Usarla o no es decisión tuya.</string>
+    <string name="help_last_close_label">Último cierre.</string>
+    <string name="help_history_label">Antes.</string>
+    <string name="report_row">Informe para mejorar la app en otras Thor.</string>
+    <string name="report_open">Crear informe</string>
+    <string name="report_title">Informe</string>
+    <string name="report_intro">Lleva datos de la consola, los últimos cierres y el registro técnico, con los nombres de las apps que se cerraron o estaban en pantalla. No lleva cuentas ni archivos. Lo envías tú: la app no tiene internet.</string>
+    <string name="report_closes_title">Últimos cierres</string>
+    <string name="report_summary_title">Tu consola</string>
+    <string name="report_console">Consola: %1$s · firmware %2$s</string>
+    <string name="report_memory">Memoria: RAM %1$s · swap %2$s</string>
+    <string name="report_mode_on">Modo: %s · Memoria activada.</string>
+    <string name="report_mode_off">Modo: %s · Memoria desactivada.</string>
+    <string name="report_log_title">Registro técnico</string>
+    <string name="report_where"></string>
+    <string name="report_share">Compartir</string>
 </resources>

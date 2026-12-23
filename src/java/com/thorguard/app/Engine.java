@@ -42,10 +42,12 @@ final class Engine {
     private static final String[] SCRIPTS = {
         "common.sh", "uc_common.sh", "guard.sh", "sentinel.sh", "status.sh", "rearm.sh", "shutdown.sh",
         "memory_on.sh", "memory_off.sh", "retention_on.sh", "retention_off.sh",
-        "underclock_on.sh", "underclock_off.sh", "diag.sh", "logger.sh", "measure.sh"
+        "underclock_on.sh", "underclock_off.sh", "diag.sh", "logger.sh", "measure.sh",
+        "watchdog.sh", "watchdog_lib.sh", "screen.sh", "watchdog_mode.sh"
     };
     /** Scripts that may be running with the old code in memory: if they change, they have to be rearmed. */
-    private static final String[] RESIDENT = {"common.sh", "uc_common.sh", "guard.sh", "sentinel.sh"};
+    private static final String[] RESIDENT = {"common.sh", "uc_common.sh", "guard.sh", "sentinel.sh",
+        "watchdog.sh", "watchdog_lib.sh", "screen.sh"};
     private static final String PREFS = "thorguard";
     private static final String THIS_APP = "com.thorguard.app";
     private static final Map<String, String> LABELS = new HashMap<>();
@@ -78,6 +80,22 @@ final class Engine {
         String unsupportedSound = "";
         /** Who is already adjusting the sound: empty, the name of a foreign effect or Sound.OTHER_APP. */
         String soundBusy = "";
+        /** Freeze watchdog: its mode as the scripts read it, and whether it only writes down (test door). */
+        String wdMode = "";
+        boolean wdDry;
+        /** A watchdog (the main one or its twin) gave a sign of life in the last 15 seconds. */
+        boolean wdAlive;
+        /** The margin in its last sign of life, in KiB, or -1. */
+        long wdMarginKb = -1;
+        /** Its list of protected apps is complete (without it, it closes nothing in the background). */
+        boolean wdProtectOk = true;
+        /** The three pieces as status.sh saw them (once a minute). */
+        boolean wdMainRunning;
+        boolean wdTwinRunning;
+        boolean wdScreenRunning;
+        /** Storage, for the report: UFS version and wear meters, as the kernel gives them. */
+        String ufsSpec = "";
+        String ufsWear = "";
         /** Steps that can be chosen as a cap for each group (small, medium, prime), in kHz. */
         final int[][] ucSteps = new int[3][];
         /** Caps of the fixed levels, by name. */
@@ -129,8 +147,11 @@ final class Engine {
         }
         migrateLevel(c);
         writeLevel(c);
-        // After an app update, the watcher and the sentinel that are running are the old ones.
-        if (residentChanged && (new File(dir(c), "guard.pid").exists() || new File(dir(c), "sentinel.pid").exists())) {
+        writeWdMode(c);
+        // After an app update, the watcher, the sentinel and the freeze watchdog that are running are
+        // the old ones.
+        if (residentChanged && (new File(dir(c), "guard.pid").exists() || new File(dir(c), "sentinel.pid").exists()
+                || new File(dir(c), "watchdog.pid").exists() || new File(dir(c), "watchdog_twin.pid").exists())) {
             PServer.exec("sh " + path(c, "rearm.sh"));
         }
     }
@@ -266,7 +287,9 @@ final class Engine {
      * app's folder (the watcher's, the underclock's or the sound's).
      */
     static void dumpJournal(Context c, String which) {
-        String file = "guard".equals(which) ? "guard.log" : "uc".equals(which) ? "uc.log" : "sound".equals(which) ? "sound.log" : null;
+        String file = "guard".equals(which) ? "guard.log" : "uc".equals(which) ? "uc.log" : "sound".equals(which) ? "sound.log"
+                : "watchdog".equals(which) ? "watchdog.log" : "twin".equals(which) ? "watchdog_twin.log"
+                : "closed".equals(which) ? "watchdog.closed" : "screen".equals(which) ? "screen.txt" : null;
         if (file == null) {
             return;
         }
@@ -407,6 +430,81 @@ final class Engine {
         }
     }
 
+    // ------------------------------------------------------------ freeze watchdog
+
+    /** The watchdog's mode chosen by the user; "512" (line512) until one is chosen. */
+    static String wdMode(Context c) {
+        String m = prefs(c).getString("wd_mode", Watchdog.DEFAULT_MODE);
+        return Watchdog.modeIndex(m) >= 0 ? m : Watchdog.DEFAULT_MODE;
+    }
+
+    /** Keeps the chosen mode (the screen shows it at once); applyWdMode takes it to the watchdog. */
+    static void chooseWdMode(Context c, String mode) {
+        if (Watchdog.modeIndex(mode) >= 0) {
+            prefs(c).edit().putString("wd_mode", mode).apply();
+        }
+    }
+
+    /**
+     * Leaves the chosen mode where the watchdog reads it. If the watchdog is running, both start
+     * again with it, one after the other (watchdog_mode.sh), so one is always watching. With two
+     * quick taps the second waits, and the last mode chosen wins.
+     */
+    static synchronized boolean applyWdMode(Context c) {
+        writeWdMode(c);
+        if (new File(dir(c), "memory.on").exists()) {
+            return runScript(c, "watchdog_mode.sh");
+        }
+        return true;
+    }
+
+    static boolean setWdMode(Context c, String mode) {
+        if (Watchdog.modeIndex(mode) < 0) {
+            return false;
+        }
+        chooseWdMode(c, mode);
+        return applyWdMode(c);
+    }
+
+    /**
+     * Test door only: the watchdog writes down what it would close and closes nothing (dry), or
+     * closes for real. It starts again with the change if it is running.
+     */
+    static synchronized boolean setWdDry(Context c, boolean dry) {
+        File f = new File(dir(c), "watchdog.dry");
+        try {
+            if (dry) {
+                new FileOutputStream(f).close();
+            } else if (f.exists() && !f.delete()) {
+                return false;
+            }
+        } catch (IOException e) {
+            return false;
+        }
+        if (new File(dir(c), "memory.on").exists()) {
+            return runScript(c, "watchdog_mode.sh");
+        }
+        return true;
+    }
+
+    /** Leaves the chosen mode in watchdog.mode. The watchdog checks it and takes anything else as "512". */
+    private static void writeWdMode(Context c) {
+        String want = wdMode(c) + "\n";
+        File f = new File(dir(c), "watchdog.mode");
+        if (f.exists() && want.equals(text(f))) {
+            return;
+        }
+        File fresh = new File(dir(c), "watchdog.mode.new");
+        try (FileOutputStream out = new FileOutputStream(fresh)) {
+            out.write(want.getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            return;
+        }
+        if (!fresh.renameTo(f)) {
+            fresh.delete();
+        }
+    }
+
     // ------------------------------------------------------------ remembered switches
 
     private static SharedPreferences prefs(Context c) {
@@ -468,6 +566,20 @@ final class Engine {
                     e.ucSteps[1] = steps(value);
                 } else if (key.equals("uc_steps7")) {
                     e.ucSteps[2] = steps(value);
+                } else if (key.equals("wd_mode")) {
+                    e.wdMode = value;
+                } else if (key.equals("wd_dry")) {
+                    e.wdDry = value.equals("1");
+                } else if (key.equals("wd_watchdog")) {
+                    e.wdMainRunning = value.equals("running");
+                } else if (key.equals("wd_watchdog_twin")) {
+                    e.wdTwinRunning = value.equals("running");
+                } else if (key.equals("wd_screen")) {
+                    e.wdScreenRunning = value.equals("running");
+                } else if (key.equals("ufs_spec")) {
+                    e.ufsSpec = value;
+                } else if (key.equals("ufs_wear")) {
+                    e.ufsWear = value;
                 } else if (key.startsWith("uc_level_")) {
                     int[] t = ints(value);
                     if (t.length == 3) {
@@ -494,6 +606,31 @@ final class Engine {
                             e.protectedApps.add(a);
                         }
                     }
+                }
+            }
+        }
+        // Each watchdog rewrites its state every 5 seconds while it runs ("running <pid> mode=...
+        // margin_kB=... protect=ok|incomplete ..."): if both are old, none is running.
+        for (String name : new String[] {"watchdog.state", "watchdog_twin.state"}) {
+            File w = new File(dir(c), name);
+            if (!w.exists() || System.currentTimeMillis() - w.lastModified() > 15000) {
+                continue;
+            }
+            String s = text(w).trim();
+            if (!s.startsWith("running")) {
+                continue;
+            }
+            boolean first = !e.wdAlive;
+            e.wdAlive = true;
+            for (String part : s.split(" ")) {
+                if (first && part.startsWith("margin_kB=")) {
+                    try {
+                        e.wdMarginKb = Long.parseLong(part.substring(10));
+                    } catch (NumberFormatException ex) {
+                        // It stays unknown.
+                    }
+                } else if (part.equals("protect=incomplete")) {
+                    e.wdProtectOk = false;
                 }
             }
         }

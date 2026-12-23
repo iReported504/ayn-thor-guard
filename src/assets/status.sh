@@ -30,8 +30,20 @@ if [ "$MODE" = "watch" ]; then
   # The memory marker follows the truth: it exists only if the settings are applied.
   if memory_set; then
     [ -f "$DIR/memory.on" ] || : > "$DIR/memory.on"
+  elif [ -n "$LMKD_DIRECT" ] && [ -f "$DIR/memory.on" ] && memory_restore; then
+    # 1.0.0.492 only: the values were emptied from outside and are back (or another script holds
+    # the pieces and the next check looks again). The properties are read again for status.txt.
+    E=$(lmkd_prop use_new_strategy)
+    C=$(lmkd_prop critical)
   else
     rm -f "$DIR/memory.on"
+  fi
+  # The freeze watchdog follows Memory: running while it is applied (a piece that stopped is
+  # started again and noted in its journal), stopped when it is not.
+  if [ -f "$DIR/memory.on" ]; then
+    wd_start status
+  else
+    wd_stop
   fi
   anything_on && sentinel_start
 fi
@@ -48,6 +60,7 @@ supported_compute
   echo "uc_request=$UC_REQUEST"
   echo "uc_error=$(cat "$DIR/uc.error" 2>/dev/null)"
   echo "memory_error=$(cat "$DIR/memory.error" 2>/dev/null)"
+  wd_status
   grep -v "^boot " "$SUPPORTED" 2>/dev/null
 } > "$DIR/status.tmp"
 mv -f "$DIR/status.tmp" "$DIR/status.txt"

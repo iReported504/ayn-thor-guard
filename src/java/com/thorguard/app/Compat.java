@@ -18,11 +18,12 @@ final class Compat {
 
     /**
      * Tested firmware builds, by their full fingerprint (ro.build.fingerprint). The fingerprint
-     * changes with any system update. It has to match TESTED_FINGERPRINT in common.sh, where each
-     * function also checks the system files it uses.
+     * changes with any system update. Each one has to be in common.sh too, where each function
+     * also checks the system files it uses.
      */
     private static final String[] TESTED_FINGERPRINTS = {
-        "qti/kalama/kalama:13/TKQ1.231222.001/eng.Thor.20260206.163241:user/release-keys",
+        "qti/kalama/kalama:13/TKQ1.231222.001/eng.Thor.20260206.163241:user/release-keys", // 1.0.0.377
+        "qti/kalama/kalama:13/TKQ1.231222.001/eng.Thor.20261211.192957:user/release-keys", // 1.0.0.492
     };
     private static final int TESTED_SDK = 33;
     /**

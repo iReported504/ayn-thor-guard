@@ -1,6 +1,6 @@
 #!/system/bin/sh
-# rearm.sh - stops the watcher and the sentinel and starts them again. The app uses it when it
-# brings new scripts: the ones running have the old code in memory.
+# rearm.sh - stops the watcher, the sentinel and the freeze watchdog and starts them again. The app
+# uses it when it brings new scripts: the ones running have the old code in memory.
 DIR=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
 [ -n "$DIR" ] || exit 1
 . "$DIR/common.sh"
@@ -28,6 +28,14 @@ if [ -f "$DIR/guard.pid" ]; then
   fi
   nohup setsid sh "$DIR/guard.sh" > /dev/null 2>&1 < /dev/null &
   sleep 1
+fi
+
+# The two watchdogs one after the other, so that one of them is always watching; the screen list
+# too. Only with Memory applied: without it they must not run.
+if [ -f "$DIR/memory.on" ]; then
+  wd_restart all
+else
+  wd_stop
 fi
 
 anything_on && sentinel_start

@@ -114,7 +114,7 @@ final class Sound {
      * Limiter of each level: {threshold in dB, ratio, release in ms, attack in ms}. Android's
      * limiter measures the mean energy of each block, not the peak: that is why the threshold sits
      * well below zero. The intense level kicks in a little later (6 ms instead of 1) to let the
-     * start of each hit through: the console's owner asked for "just a bit more" punch.
+     * start of each hit through, for a little more punch.
      */
     private static final float[][] LIMITER = {
         {-7f, 20f, 250f, 6f},
@@ -126,8 +126,7 @@ final class Sound {
      * popular on the Thor (negative equalizer, +15 dB at the end and a limiter). Whatever gets past
      * the limiter is clipped by Android at digital full scale: the more extra volume, the easier it
      * distorts with the console turned up. There used to be a +6 dB step: it was removed because it
-     * went beyond what the community has been using for months and the console's owner did not need
-     * it.
+     * went beyond what the community has been using for months.
      */
     static final int[] BOOSTS = {0, 3};
     private static final int DEFAULT_BOOST = 3;
@@ -138,8 +137,7 @@ final class Sound {
      * Soft curve: {highest frequency of the band in Hz, gain in dB}. It has the same shape as the
      * intense one, which is the one that compensates what was measured on the speakers, at a bit
      * more than half strength. The first version only raised 235 to 900 Hz and left the treble
-     * alone: to the console's owner it sounded dull, because the speakers drop about 14 dB above 7
-     * kHz.
+     * alone: it sounded dull, because the speakers drop about 14 dB above 7 kHz.
      */
     private static final float[][] CURVE_SOFT = {
         {90f, -24f},
@@ -163,13 +161,13 @@ final class Sound {
      *   the amplifier would waste power on it.
      * - 140 to 470 Hz: +7 to +11 dB. There the speakers give between 20 and 13 dB less than at 1 kHz.
      *   From 140 to 330 Hz it used to be +9 and +10; it went up to +10.5 and +11, and the cut from 90
-     *   to 140 Hz went from -12 to -9, when the owner asked for a bit more punch. This is where the
+     *   to 140 Hz went from -12 to -9, for a bit more punch. This is where the
      *   body of the kick and the snare sits.
      * - 470 to 900 Hz: goes down from +7 to 0 to join the mids.
      * - 900 Hz to 4.2 kHz: -2 to -4 dB. This is where they are loudest, and lowering it a little
      *   leaves room for the rest.
      * - Above 5.6 kHz: +7 to +11 dB. Both recordings drop about 14 dB above 7 kHz.
-     * The console's owner reached a similar shape by ear with another equalizer.
+     * A similar shape was reached by ear with another equalizer.
      */
     private static final float[][] CURVE_INTENSE = {
         {90f, -24f},
@@ -205,6 +203,18 @@ final class Sound {
     private static Boolean libraryTested;
     private static boolean effectsChecked;
     private static boolean hasDynamics;
+    /**
+     * When the file above can be read, its hash decides, as always. When it cannot be read, the
+     * effect the system offers is looked at instead: with AYN's "Force SeLinux" switch on, apps are
+     * not let read that file, and a failed read used to be taken for a foreign file (Sound said the
+     * system's sound processor was not the tested one, which was not true).
+     * The dynamics processing implementation that ships with the tested console (it is in
+     * STOCK_EFFECTS):
+     */
+    private static final String STOCK_DYNAMICS = "e0e6539b-1781-7261-676f-6d7573696340";
+    /** Whether the system offers that implementation as its dynamics processing effect. */
+    private static boolean stockDynamics;
+    private static boolean unreadNoted;
     private static String foreignEffect = "";
     /** Android's notice that another app took control of the effect. */
     private static volatile boolean lostControl;
@@ -212,6 +222,8 @@ final class Sound {
     private static Context app;
     /** Only for tests from the PC. */
     private static String testForeignEffect;
+    /** Only for tests from the PC: pretends the file of the effect cannot be read. */
+    private static boolean testUnreadable;
     private static DynamicsProcessing intruder;
     /** To measure what each variant costs: block size in ms (0 = the default) and limiter. */
     private static float testBlockMs;
@@ -287,14 +299,31 @@ final class Sound {
 
     /** Why it cannot be turned on on this console, as a code; empty if it can. */
     static synchronized String unsupported() {
+        boolean unread = false;
         if (libraryTested == null) {
-            libraryTested = TESTED_LIBRARY.equals(sha256(new File(LIBRARY)));
+            String hash = testUnreadable ? "" : sha256(new File(LIBRARY));
+            if (hash.isEmpty()) {
+                // The file could not be read. That says nothing about the file, so it is not
+                // remembered (the next call reads again) and the effect itself decides below.
+                unread = true;
+            } else {
+                libraryTested = TESTED_LIBRARY.equals(hash);
+            }
         }
-        if (!libraryTested) {
+        if (!unread && !libraryTested) {
             return "sound_library";
         }
         if (!effectsChecked) {
             scanEffects();
+        }
+        if (unread) {
+            if (!stockDynamics) {
+                return "sound_library";
+            }
+            if (!unreadNoted) {
+                unreadNoted = true;
+                log("library: the file could not be read; the system offers the stock dynamics processing, so that is taken");
+            }
         }
         return hasDynamics ? "" : "no_dynamics";
     }
@@ -314,6 +343,7 @@ final class Sound {
      */
     private static void scanEffects() {
         boolean dynamics = false;
+        boolean stock = false;
         String other = "";
         AudioEffect.Descriptor[] effects = null;
         try {
@@ -330,6 +360,9 @@ final class Sound {
                     dynamics = true;
                 }
                 String id = d.uuid == null ? "" : d.uuid.toString().toLowerCase(Locale.ROOT);
+                if (STOCK_DYNAMICS.equals(id) && AudioEffect.EFFECT_TYPE_DYNAMICS_PROCESSING.equals(d.type)) {
+                    stock = true;
+                }
                 if (other.isEmpty() && !STOCK_EFFECTS.contains(id)) {
                     other = cleanName(d.name);
                 }
@@ -339,6 +372,7 @@ final class Sound {
             other = testForeignEffect;
         }
         hasDynamics = dynamics;
+        stockDynamics = stock;
         foreignEffect = other;
         effectsChecked = true;
     }
@@ -515,6 +549,8 @@ final class Sound {
      *   normal               goes back to the stock curve
      *   on, off              the same as the switch on the screen
      *   foreign, noforeign   pretends the system has a non-stock effect loaded
+     *   unreadable, readable pretends the file of the effect cannot be read (what AYN's "Force
+     *                        SeLinux" switch does to apps)
      *   intruder, nointruder creates (and drops) the same effect the way another app would, with
      *                        normal priority
      *   session              creates and drops the effect on a private session, like a player with an
@@ -555,6 +591,11 @@ final class Sound {
             Engine.toggle(c, Engine.SOUND, "on".equals(command));
         } else if ("foreign".equals(command) || "noforeign".equals(command)) {
             testForeignEffect = "foreign".equals(command) ? "JamesDSP (test)" : null;
+            sync(c);
+        } else if ("unreadable".equals(command) || "readable".equals(command)) {
+            testUnreadable = "unreadable".equals(command);
+            libraryTested = null;
+            unreadNoted = false;
             sync(c);
         } else if ("intruder".equals(command)) {
             dropIntruder();

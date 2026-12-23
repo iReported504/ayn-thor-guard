@@ -17,7 +17,7 @@ fi
 
 rm -rf release
 mkdir -p release/repository/branding release/repository/tools
-for f in README.md LICENSE THIRD_PARTY_LICENSES.md .gitignore build.sh; do
+for f in README.md LICENSE THIRD_PARTY_LICENSES.md .gitignore .gitattributes build.sh; do
   cp "$f" release/repository/
 done
 cp branding/icons.py branding/logo_tg.webp release/repository/branding/

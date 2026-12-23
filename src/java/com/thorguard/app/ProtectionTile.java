@@ -1,10 +1,14 @@
 package com.thorguard.app;
 
+import android.os.SystemClock;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 
 /** Quick Settings tile: turns the two protections on or off together. */
 public class ProtectionTile extends TileService {
+    /** Until this moment (uptime) a tap does nothing: the last change is still being applied. */
+    private static long lockedUntil;
+
     @Override
     public void onStartListening() {
         super.onStartListening();
@@ -24,8 +28,15 @@ public class ProtectionTile extends TileService {
             }
             return;
         }
+        long now = SystemClock.uptimeMillis();
+        if (now < lockedUntil) {
+            // The same waits as the app's switches: 5 s to turn on, 12 s to
+            // turn off, which is how long the cleaner takes to stop.
+            return;
+        }
         Engine.State e = Engine.readState(this);
         final boolean turnOn = !(e.memory && e.retention);
+        lockedUntil = now + (turnOn ? 5000 : 12000);
         render(turnOn, turnOn);
         new Thread(new Runnable() {
             @Override
